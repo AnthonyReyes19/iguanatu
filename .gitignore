@@ -1,13 +1,50 @@
-# Entornos virtuales de Python
-venv/
+# Entornos Python (cualquier nivel)
+.venv*/
+venv*/
 __pycache__/
-
-# Dependencias de Node.js
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+# Node
 node_modules/
 dist/
-
-# Variables de entorno (¡NUNCA SUBIR EL .env!)
+coverage/
+# Configuración local y secretos
 .env
-
-# Archivos de compilación de Android
-android/build/
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+# Datos y respaldos (las migraciones SQL sí se versionan)
+respaldos*/
+backups*/
+evidencias*/
+*.sql
+!migraciones/
+!migraciones/**/*.sql
+*.xlsx
+*.xls
+*.csv
+*.sqlite*
+*.db
+*.zip
+*.7z
+*.log
+# Configuración y compilación Android
+android/.gradle/
+android/**/build/
+android/local.properties
+android/**/local.properties
+android/keystore.properties
+*.apk
+*.aab
+# IDE y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
