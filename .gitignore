@@ -48,3 +48,4 @@ android/keystore.properties
 .idea/
 .DS_Store
 Thumbs.db
+scripts/preparar_cuentas_demo.py
