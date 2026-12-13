@@ -1,5 +1,6 @@
 import { Fragment, useState, useEffect } from 'react'
 import axios from 'axios'
+import ConsumoPeriodo from './ConsumoPeriodo'
 
 // La validacion del navegador da respuesta inmediata; FastAPI vuelve a validarlo.
 function cedulaGuayasValida(c) {
@@ -129,7 +130,7 @@ function App() {
     try {
       const r = await axios.post('http://127.0.0.1:8000/clientes', {
         cedula: nuevoCedula, nombres: nuevoNombres, apellidos: nuevoApellidos,
-        telefono: nuevoTelefono, correo: nuevoCorreo.trim() || null
+        telefono: nuevoTelefono.trim() || null, correo: nuevoCorreo.trim() || null
       }, { headers: { Authorization: `Bearer ${token}` } })
       const aviso = r.data.estado_envio === 'correo_enviado'
         ? 'Correo de activación enviado.'
@@ -604,6 +605,10 @@ useEffect(() => {
             🛒 Punto de Venta (POS)
           </button>
           
+          <button onClick={() => toggleMenu('consumo-periodo')} style={{ padding: '12px 15px', background: menuActivo === 'consumo-periodo' ? '#007bff' : 'transparent', color: menuActivo === 'consumo-periodo' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px' }}>
+            Consumo por período
+          </button>
+
           <button onClick={() => toggleMenu('historial')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', background: menuActivo === 'historial' ? '#007bff' : 'transparent', color: menuActivo === 'historial' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px', transition: '0.2s' }}>
             📋 Historial de Ventas
           </button>
@@ -635,6 +640,7 @@ useEffect(() => {
             {menuActivo === 'inicio' && 'Panel Principal'}
             {menuActivo === 'pos' && 'Módulo de Facturación y Puntos'}
             {menuActivo === 'historial' && 'Historial de Ventas'}
+            {menuActivo === 'consumo-periodo' && 'Consumo por período'}
             {menuActivo === 'fidelizacion' && 'Promociones y Canjes'}
             {menuActivo === 'clientes' && 'Gestión de Clientes'}
             {menuActivo === 'ia' && 'Centro de Inteligencia Artificial'}
@@ -654,6 +660,9 @@ useEffect(() => {
           {/* =========================================================
               VISTA 0: INICIO (LOGO Y BIENVENIDA) 
               ========================================================= */}
+          {menuActivo === 'consumo-periodo' && (
+            <ConsumoPeriodo token={token} apiUrl="http://127.0.0.1:8000" />
+          )}
           {menuActivo === 'inicio' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center', opacity: '0', animation: 'fadeIn 0.5s forwards' }}>
               <style>{`@keyframes fadeIn { to { opacity: 1; } }`}</style>
@@ -796,7 +805,7 @@ useEffect(() => {
                   <input type="text" inputMode="numeric" minLength={10} maxLength={10} pattern="09[0-5][0-9]{7}" title="10 dígitos, empieza en 09 y supera el verificador Módulo 10" placeholder="Cédula Guayas: 09XXXXXXXX" value={nuevoCedula} onChange={(e) => setNuevoCedula(e.target.value.replace(/\D/g, '').slice(0, 10))} required style={{ width: '100%', padding: '12px', border: '1px solid #ced4da', borderRadius: '5px', boxSizing: 'border-box' }} />
                   <input type="text" placeholder="Nombres Completos" value={nuevoNombres} onChange={(e) => setNuevoNombres(e.target.value)} required style={{ width: '100%', padding: '12px', border: '1px solid #ced4da', borderRadius: '5px', boxSizing: 'border-box' }} />
                   <input type="text" placeholder="Apellidos" value={nuevoApellidos} onChange={(e) => setNuevoApellidos(e.target.value)} required style={{ width: '100%', padding: '12px', border: '1px solid #ced4da', borderRadius: '5px', boxSizing: 'border-box' }} />
-                  <input type="text" placeholder="Teléfono Móvil" value={nuevoTelefono} onChange={(e) => setNuevoTelefono(e.target.value)} required style={{ width: '100%', padding: '12px', border: '1px solid #ced4da', borderRadius: '5px', boxSizing: 'border-box' }} />
+                  <input type="text" placeholder="Teléfono móvil (opcional)" value={nuevoTelefono} onChange={(e) => setNuevoTelefono(e.target.value)} maxLength={15} style={{ width: '100%', padding: '12px', border: '1px solid #ced4da', borderRadius: '5px', boxSizing: 'border-box' }} />
                   <input type="email" placeholder="Correo electrónico (para activar la PWA)" value={nuevoCorreo} onChange={e => setNuevoCorreo(e.target.value)} style={{ width: '100%', padding: '12px', border: '1px solid #ced4da', borderRadius: '5px', boxSizing: 'border-box' }} />
                   <p style={{ margin: 0, fontSize: 13, color: '#596674' }}>La cuenta PWA se crea siempre. Sin correo podrá acumular puntos, pero no iniciar sesión. Cuando disponga de un correo, en Cuentas PWA → Cambiar correo, el administrador verificará su identidad y enviará el enlace. Al confirmarlo recibirá una invitación para crear su contraseña.</p>
                   <button type="submit" style={{ padding: '12px', background: '#17a2b8', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold' }}>Guardar Cliente</button>

@@ -12,6 +12,8 @@ from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import FastAPI, Depends, HTTPException, Query, status, Response, Request
+from rutas_fidelizacion import crear_router_fidelizacion
+from importacion_consumos import PUNTOS_PERIODO, proteger_compra_manual
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import or_, func
 import jwt
@@ -495,7 +497,7 @@ def nivel_por_puntos(puntos: int) -> str:
 def acumulaciones_por_clientes(db: Session, ids=None) -> dict[int, int]:
     q = (db.query(models.MovimientoPunto.cliente_id,
                   func.coalesce(func.sum(models.MovimientoPunto.cantidad), 0))
-         .filter(models.MovimientoPunto.tipo == "acumulacion"))
+         .filter(models.MovimientoPunto.tipo.in_(("acumulacion", PUNTOS_PERIODO))))
     if ids is not None:
         if not ids:
             return {}
@@ -595,6 +597,7 @@ def registrar_compra(
                       .with_for_update().first())
         if not db_cliente or db_cliente.archivado:
             raise HTTPException(status_code=404, detail="Cliente activo no encontrado")
+        proteger_compra_manual(db, db_cliente.id)
 
         parametro = db.query(models.Parametro).first()
         if not parametro:
@@ -740,6 +743,7 @@ def registrar_compra_catalogo(
                    .with_for_update().first())
         if cliente is None or cliente.archivado:
             raise HTTPException(status_code=404, detail="Cliente activo no encontrado")
+        proteger_compra_manual(db, cliente.id)
 
         ids = [linea.producto_id for linea in datos.items]
         productos = (db.query(models.Producto)
@@ -1303,3 +1307,6 @@ def mis_cupones(
         "costo_puntos": promo.costo_puntos,
         "fecha_emision": cupon.fecha_emision,
     } for cupon, promo in filas]
+
+
+app.include_router(crear_router_fidelizacion(get_db, exigir_administrador, exigir_cliente, _perfil_cliente_autenticado))

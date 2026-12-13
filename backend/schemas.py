@@ -40,7 +40,7 @@ class ClienteBase(BaseModel):
     nombres: str
     apellidos: str
     cedula: str = Field(min_length=10, max_length=10, pattern=r"^\d{10}$")
-    telefono: str
+    telefono: str | None = Field(default=None, max_length=15)
     correo: str | None = Field(default=None, max_length=254)
 
     @field_validator("correo")

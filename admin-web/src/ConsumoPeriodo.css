@@ -1,0 +1,81 @@
+.consumo-periodo {
+  color: #23352d;
+  display: grid;
+  gap: 1rem;
+}
+
+.consumo-tarjeta {
+  background: #fff;
+  border: 1px solid #dae4dc;
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+.consumo-tarjeta h2 { margin: 0 0 .5rem; }
+.consumo-tarjeta p { margin: .5rem 0 1rem; }
+
+.consumo-tarjeta fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  align-items: end;
+  gap: .8rem;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.consumo-tarjeta .consumo-archivo { grid-column: 1 / -1; }
+.consumo-tarjeta label { display: grid; gap: .35rem; font-size: .875rem; font-weight: 600; }
+.consumo-tarjeta input:not([type=checkbox]),
+.consumo-tarjeta select {
+  background: #fff;
+  border: 1px solid #aabdb0;
+  border-radius: 5px;
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  padding: .55rem;
+  width: 100%;
+}
+
+.consumo-tarjeta button {
+  background: #206346;
+  border: 1px solid #206346;
+  border-radius: 5px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  padding: .55rem .85rem;
+}
+
+.consumo-tarjeta button:disabled { opacity: .55; cursor: default; }
+.consumo-tarjeta :is(input, select, button):focus-visible {
+  outline: 2px solid #184d93;
+  outline-offset: 3px;
+}
+
+.consumo-metricas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: .6rem;
+  margin: .8rem 0 1.15rem;
+}
+
+.consumo-metricas div { background: #edf5ef; border-radius: 6px; padding: .75rem; }
+.consumo-metricas dt { font-size: .85rem; }
+.consumo-metricas dd { font-size: 1.2rem; font-weight: 700; margin: .4rem 0 0; }
+.consumo-incidencia { background: #fff3d9; color: #624609; border-radius: 5px; padding: .7rem; }
+.consumo-filtro { max-width: 330px; margin-bottom: .8rem; }
+.consumo-tabla { overflow-x: auto; }
+.consumo-tabla table { border-collapse: collapse; width: 100%; text-align: left; }
+.consumo-tabla th, .consumo-tabla td { border-bottom: 1px solid #dce6df; padding: .55rem; }
+.consumo-tabla th { background: #edf5ef; font-size: .875rem; }
+.consumo-paginacion { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; padding-top: .75rem; }
+.consumo-confirmar { display: grid; gap: .6rem; justify-items: start; margin: 0 0 1rem; }
+.consumo-resultado { background: #edf5ef; border-radius: 6px; margin-bottom: .8rem; padding: .75rem; text-align: left; }
+.consumo-resultado ul { margin-bottom: 0; }
+.consumo-beneficios details { text-align: left; margin: .3rem 0 .7rem; }
+.consumo-beneficios summary { font-weight: 700; cursor: pointer; }
+.consumo-beneficios form { padding-top: .8rem; }
