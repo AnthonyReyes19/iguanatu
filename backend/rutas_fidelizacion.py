@@ -2,16 +2,20 @@ from datetime import date
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from lxml import etree
 from openpyxl.utils.exceptions import InvalidFileException
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
 import beneficios
 import importacion_consumos as consumo
+from altas_desde_reporte import AltaAutorizada, enviar_invitacion_pendiente
 from lector_reporte_consumo import FormatoError, MAX_BYTES, MAX_FILAS, leer_resumen
 from modelos_fidelizacion import ConfiguracionFidelizacion, ConsumoPeriodo
+
+LISTA_ALTAS = TypeAdapter(list[AltaAutorizada])
 
 
 def leer_carga(archivo, desde, hasta, hoja, cabecera):
@@ -54,11 +58,13 @@ def crear_router_fidelizacion(get_db, exigir_admin, exigir_cliente, perfil_clien
     @router.post("/admin/consumo-periodo/confirmar")
     def confirmar(
         response: Response,
+        tareas: BackgroundTasks,
         archivo: UploadFile = File(...),
         desde: date = Form(...),
         hasta: date = Form(...),
         huella: str = Form(..., pattern=r"^[0-9a-f]{64}$"),
         aceptar_regla: bool = Form(...),
+        altas: str = Form("[]", max_length=1_048_576),
         hoja: str | None = Form(None, max_length=128),
         cabecera: int = Form(1, ge=1, le=MAX_FILAS),
         admin=Depends(exigir_admin),
@@ -66,10 +72,22 @@ def crear_router_fidelizacion(get_db, exigir_admin, exigir_cliente, perfil_clien
     ):
         if not aceptar_regla:
             raise HTTPException(422, "Confirma que el reporte es acumulado y que se utilizará Total como base")
+        try:
+            aprobadas = LISTA_ALTAS.validate_json(altas)
+        except ValidationError as error:
+            raise HTTPException(422, "La selección de filas para alta no es válida") from error
+        if len(aprobadas) != len({alta.fila for alta in aprobadas}):
+            raise HTTPException(422, "Selecciona cada fila una sola vez")
         conciliacion, ventas = leer_carga(archivo, desde, hasta, hoja, cabecera)
         response.headers["Cache-Control"] = "no-store"
         try:
-            return consumo.confirmar(db, conciliacion, ventas, desde, hasta, huella, admin.id)
+            return consumo.confirmar(
+                db, conciliacion, ventas, desde, hasta, huella, admin.id, aprobadas,
+                lambda *datos: tareas.add_task(enviar_invitacion_pendiente, *datos),
+            )
+        except HTTPException:
+            db.rollback()
+            raise
         except IntegrityError as error:
             db.rollback()
             raise HTTPException(409, "La operación entró en conflicto con otro registro. Revisa el archivo otra vez") from error

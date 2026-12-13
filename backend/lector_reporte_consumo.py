@@ -106,6 +106,8 @@ class VentaPeriodo:
     consumidor_final: bool
     cantidad: int | None
     total: Decimal
+    razon_social: str = ""
+    correo: str = ""
 
 
 def documento(valor):
@@ -144,9 +146,13 @@ def leer_resumen(contenido, hoja=None, cabecera=1):
         if etiquetas.count(etiqueta(campo)) != 1:
             raise FormatoError(f'columna ausente o ambigua: {campo}')
         indices[campo] = etiquetas.index(etiqueta(campo))
+    columnas_correo = [i for i, campo in enumerate(etiquetas) if campo in ("email", "e-mail", "correo", "correo electronico")]
+    if len(columnas_correo) == 1:
+        indices["Correo"] = columnas_correo[0]
+
     def leer(fila, campo):
-        j = indices[campo]
-        return fila[j] if j < len(fila) else None
+        j = indices.get(campo)
+        return fila[j] if j is not None and j < len(fila) else None
     totales = Counter()
     tipos = Counter()
     activas_tipo = Counter()
@@ -189,9 +195,11 @@ def leer_resumen(contenido, hoja=None, cabecera=1):
             continue
         llave, formato_ok = documento(ref)
         tipo, num = llave
-        es_final = (etiqueta(leer(fila,'RazonSocial')) == 'consumidor final'
+        razon_social = texto(leer(fila, 'RazonSocial'))
+        es_final = (etiqueta(razon_social) == 'consumidor final'
                     or num == '9' * 13)
-        ventas.append(VentaPeriodo(numero_fila, llave, formato_ok, es_final, cant, montos['Total']))
+        ventas.append(VentaPeriodo(numero_fila, llave, formato_ok, es_final, cant, montos['Total'],
+                                  razon_social, texto(leer(fila, 'Correo'))))
         docs[llave] += 1
         tipos[tipo if tipo in ('CED','RUC','PAS') else 'otro'] += 1
         conteos['filas_clientes'] += 1

@@ -661,7 +661,7 @@ useEffect(() => {
               VISTA 0: INICIO (LOGO Y BIENVENIDA) 
               ========================================================= */}
           {menuActivo === 'consumo-periodo' && (
-            <ConsumoPeriodo token={token} apiUrl="http://127.0.0.1:8000" />
+            <ConsumoPeriodo token={token} apiUrl="http://127.0.0.1:8000" alConfirmar={() => setRefreshCount((anterior) => anterior + 1)} />
           )}
           {menuActivo === 'inicio' && (
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center', opacity: '0', animation: 'fadeIn 0.5s forwards' }}>

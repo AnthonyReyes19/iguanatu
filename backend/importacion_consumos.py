@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 from sqlalchemy import inspect, update
 
+from altas_desde_reporte import candidatos_del_reporte, registrar_altas
 from models import Cliente, Compra, MovimientoPunto, Parametro
 from modelos_fidelizacion import (AcreditacionPeriodo, ConfiguracionFidelizacion, ConsumoPeriodo,
                          LoteConsumo, PerfilFidelizacion)
@@ -18,6 +19,7 @@ QUITO = ZoneInfo("America/Guayaquil")
 PUNTOS_PERIODO = "acumulacion_periodo"
 MAX_MYSQL_INT = 2_147_483_647
 MAX_MONTO = Decimal("9999999999.99")
+ESTADOS_DE_ALTA = {"cliente_no_registrado", "documento_sin_vinculo_m08"}
 
 
 def hoy_local():
@@ -116,10 +118,20 @@ def evaluar_filas(db, ventas, desde, hasta, bloqueo=False):
         yield venta, cliente, estado
 
 
+def candidatos_para_alta(ventas, firma, tarifa=None):
+    documentos = Counter(v.documento for v in ventas if v.formato_ok)
+    admisibles = (v for v in ventas if clasificar(v, documentos, None) in ESTADOS_DE_ALTA
+                  and (tarifa is None or int(v.total * tarifa) <= MAX_MYSQL_INT))
+    return candidatos_del_reporte(ventas, documentos, admisibles, firma, huella)
+
+
 def previsualizar(db, conciliacion, ventas, desde, hasta):
     filas = []
     estados = Counter()
     monto_identificado = Decimal("0.00")
+    firma = huella_reporte(ventas)
+    confirmable = corte_confirmable(conciliacion, desde, hasta)
+    altas = candidatos_para_alta(ventas, firma) if confirmable else {}
     for venta, _, estado in evaluar_filas(db, ventas, desde, hasta):
         tipo, numero = venta.documento
         estados[estado] += 1
@@ -133,14 +145,15 @@ def previsualizar(db, conciliacion, ventas, desde, hasta):
             "cantidad_informada": venta.cantidad,
             "total": str(venta.total),
             "estado": estado,
+            "alta": altas[venta.fila].vista() if estado in ESTADOS_DE_ALTA and venta.fila in altas else None,
         })
     return {
         "periodo_declarado": {"desde": desde.isoformat(), "hasta": hasta.isoformat()},
         "conciliacion": conciliacion,
         "estados": dict(estados),
         "total_clientes_identificados": str(monto_identificado),
-        "huella": huella_reporte(ventas),
-        "confirmable": corte_confirmable(conciliacion, desde, hasta),
+        "huella": firma,
+        "confirmable": confirmable,
         "filas": filas,
     }
 
@@ -152,7 +165,8 @@ def corte_confirmable(conciliacion, desde, hasta):
             and Decimal(conciliacion["pie"]["Total"]) >= 0)
 
 
-def confirmar(db, conciliacion, ventas, desde, hasta, huella_previa, administrador_id):
+def confirmar(db, conciliacion, ventas, desde, hasta, huella_previa, administrador_id,
+              altas=(), programar_invitacion=None):
     if not corte_confirmable(conciliacion, desde, hasta):
         raise HTTPException(422, "Usa el acumulado desde el día 1 hasta un corte vigente y verifica el total y el número de filas")
     firma = huella_reporte(ventas)
@@ -167,7 +181,6 @@ def confirmar(db, conciliacion, ventas, desde, hasta, huella_previa, administrad
     tarifa = anterior.tarifa if anterior else db.query(Parametro.puntos_por_dolar).order_by(Parametro.id).limit(1).with_for_update().scalar()
     if not isinstance(tarifa, int) or tarifa <= 0:
         raise HTTPException(409, "Configura una tarifa positiva de puntos por dólar en M08")
-    evaluadas = list(evaluar_filas(db, ventas, desde, hasta, bloqueo=True))
     previos = {c.cliente_id: c for c in db.query(ConsumoPeriodo).filter_by(mes=desde).with_for_update()}
     titulares = {c.documento_huella: c.cliente_id for c in previos.values()}
     por_huella = {huella(v.documento): v for v in ventas if v.formato_ok and not v.consumidor_final}
@@ -175,6 +188,11 @@ def confirmar(db, conciliacion, ventas, desde, hasta, huella_previa, administrad
         fila = por_huella.get(previo.documento_huella)
         if fila is None or fila.total < previo.monto:
             raise HTTPException(409, "El nuevo corte reduce o elimina un consumo ya acreditado. Revisa el reporte")
+    perfiles_creados, ruc_vinculados, envios = 0, 0, []
+    if altas:
+        perfiles_creados, ruc_vinculados, envios = registrar_altas(
+            db, altas, candidatos_para_alta(ventas, firma, tarifa))
+    evaluadas = evaluar_filas(db, ventas, desde, hasta, bloqueo=True)
     fecha = datetime.now(timezone.utc).replace(tzinfo=None)
     lote = anterior if repetido else LoteConsumo(
         mes=desde, corte=hasta, huella=firma, administrador_id=administrador_id, fecha=fecha,
@@ -224,10 +242,15 @@ def confirmar(db, conciliacion, ventas, desde, hasta, huella_previa, administrad
         puntos_nuevos += incremento
         estados["actualizado"] += 1
     respuesta = {"lote_id": lote.id, "corte": hasta.isoformat(), "repetido": repetido,
-                 "tarifa": tarifa, "puntos_acreditados": puntos_nuevos, "estados": dict(estados)}
+                 "tarifa": tarifa, "puntos_acreditados": puntos_nuevos, "estados": dict(estados),
+                 "perfiles_creados": perfiles_creados, "ruc_vinculados": ruc_vinculados,
+                 "invitaciones_programadas": len(envios)}
     if not repetido or estados["actualizado"]:
         lote.resumen = {"estados": dict(estados), "diferencias": conciliacion["diferencias_filas_menos_pie"]}
     db.commit()
+    if programar_invitacion:
+        for envio in envios:
+            programar_invitacion(*envio)
     return respuesta
 
 
