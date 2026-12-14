@@ -38,6 +38,7 @@ class Cliente(Base):
     archivado = Column(Boolean, nullable=False, default=False, server_default=text("0"))
     archivado_en = Column(DateTime, nullable=True)
     puntos_acumulados = Column(Integer, default=0)
+    nombre_usuario = Column(String(30), unique=True, nullable=True, index=True)
     
     # Relaciones (Un cliente tiene muchas compras, movimientos, cupones y predicciones)
     compras = relationship("Compra", back_populates="cliente")

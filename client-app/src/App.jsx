@@ -83,6 +83,7 @@ function App() {
   const [tokenActivacion, setTokenActivacion] = useState(() => obtenerTokenDesdeUrl('#activar='))
   const [claveActivacion, setClaveActivacion] = useState('')
   const [claveActivacionConfirmada, setClaveActivacionConfirmada] = useState('')
+  const [nombreUsuarioActivacion, setNombreUsuarioActivacion] = useState('')
   const [mensajeActivacion, setMensajeActivacion] = useState('')
   const [tokenCorreo, setTokenCorreo] = useState(() => obtenerTokenDesdeUrl('#verificar-correo='))
   const [tokenRecuperacion, setTokenRecuperacion] = useState(() => obtenerTokenDesdeUrl('#recuperar='))
@@ -158,7 +159,7 @@ function App() {
     setIngresando(true)
     setError('')
     try {
-      const respuesta = await API.post('/auth/login', { username: cedula.trim().toLowerCase(), password })
+      const respuesta = await API.post('/auth/login', { username: cedula.trim(), password })
       const accessToken = respuesta.data.access_token
       // Validamos perfil y consultamos TODO antes de abrir la sesión visual.
       const datos = await pedirDatos(accessToken)
@@ -239,32 +240,45 @@ function App() {
   }
 }, [])
 
-  const confirmarActivacion = async (e) => {
-    e.preventDefault()
-    setMensajeActivacion('')
-    if (claveActivacion !== claveActivacionConfirmada) {
-      setMensajeActivacion('Las contraseñas no coinciden.')
-      return
-    }
-    try {
-      await API.post('/auth/activar', { token: tokenActivacion, password: claveActivacion })
-      setTokenActivacion('')
-      setClaveActivacion('')
-      setClaveActivacionConfirmada('')
-      setError('Cuenta activada. Ya puedes ingresar con tu cédula y la contraseña elegida.')
-    } catch (err) {
-      setMensajeActivacion(
-        mensajeValidacion(err, 'No se pudo activar la cuenta. Solicita un nuevo enlace.')
-      )
-    }
+const confirmarActivacion = async (e) => {
+  e.preventDefault()
+  setMensajeActivacion('')
+
+  const nombreUsuario = nombreUsuarioActivacion.trim()
+
+  if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(nombreUsuario)) {
+    setMensajeActivacion('El nombre de usuario debe tener entre 3 y 30 caracteres y solo puede contener letras, números, puntos, guiones o guiones bajos.')
+    return
   }
+
+  if (claveActivacion !== claveActivacionConfirmada) {
+    setMensajeActivacion('Las contraseñas no coinciden.')
+    return
+  }
+
+  try {
+    await API.post('/auth/activar', {
+      token: tokenActivacion,
+      password: claveActivacion,
+      nombre_usuario: nombreUsuario
+    })
+
+    setTokenActivacion('')
+    setNombreUsuarioActivacion('')
+    setClaveActivacion('')
+    setClaveActivacionConfirmada('')
+    setError('Cuenta activada. Ya puedes ingresar con tu cédula, correo o nombre de usuario.')
+  } catch (err) {
+    setMensajeActivacion(mensajeValidacion(err, 'No se pudo activar la cuenta. Solicita un nuevo enlace.'))
+  }
+}
 
   // Flujo público: las solicitudes no revelan si la cédula existe.
   const solicitarRecuperacion = async (e) => {
     e.preventDefault()
     setMensajeRecuperacion('')
     try {
-      await API.post('/auth/solicitar-recuperacion', { identificador: cedulaRecuperacion.trim().toLowerCase() })
+      await API.post('/auth/solicitar-recuperacion', { identificador: cedulaRecuperacion.trim() })
       setMensajeRecuperacion('Si existe una cuenta activa con correo verificado, recibirás un enlace. Tu contraseña actual NO se modifica por solicitarlo.')
     } catch {
       setMensajeRecuperacion('No fue posible completar la solicitud.')
@@ -343,6 +357,7 @@ function App() {
       <h1>Activa tu cuenta IguanaTu</h1>
       <p className="texto-secundario">{CLAVE_AYUDA}</p>
       <form onSubmit={confirmarActivacion}>
+        <label htmlFor="nombre-usuario-activar">Nombre de usuario</label><input id="nombre-usuario-activar" type="text" minLength={3} maxLength={30} autoComplete="username" placeholder="Ejemplo: anthony123" required value={nombreUsuarioActivacion} onChange={e => setNombreUsuarioActivacion(e.target.value)} />
         <label htmlFor="clave-activar">Contraseña nueva</label>
         <input id="clave-activar" type="password" minLength={8} maxLength={CLAVE_MAX} autoComplete="new-password" required value={claveActivacion} onChange={e => setClaveActivacion(e.target.value)} />
         <label htmlFor="clave-confirmar">Confirmar contraseña</label>
@@ -362,7 +377,7 @@ function App() {
         <h1>¡Qué gusto verte!</h1>
         <p className="texto-secundario">Ingresa para consultar tus puntos, tus compras y tus recompensas.</p>
         <form onSubmit={iniciarSesion}>
-          <label htmlFor="cedula">Cédula o correo verificado</label>
+          <label htmlFor="cedula">Cédula,nombre de usuario o correo verificado</label>
           <input id="cedula" type="text" autoComplete="username" maxLength={254} placeholder="10 dígitos o tu correo" value={cedula} onChange={e => setCedula(e.target.value)} required />
           <label htmlFor="contrasena">Contraseña</label>
           <input id="contrasena" type="password" autoComplete="current-password" placeholder="Tu contraseña" value={password} onChange={e => setPassword(e.target.value)} required />

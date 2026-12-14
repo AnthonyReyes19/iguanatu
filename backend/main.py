@@ -130,51 +130,145 @@ def registro_manual_descontinuado(
     raise HTTPException(status_code=410, detail="Utiliza POS /clientes e invitación para que el titular cree su contraseña")
 
 
+def _colacion_identificador(db: Session) -> str:
+    return "BINARY" if db.get_bind().dialect.name == "sqlite" else "utf8mb4_0900_as_cs"
+
+
 @app.post("/auth/login", response_model=schemas.Token)
 def login(usuario: schemas.CredencialesLogin, db: Session = Depends(get_db)):
-    identificador = usuario.username.strip().lower()
-    # Inicio de sesión por correo SOLO si está verificado y pertenece a un cliente.
-    # El identificador real del JWT continúa siendo la cédula, no el correo.
+
+    identificador = usuario.username.strip()
+    colacion = _colacion_identificador(db)
+    db_usuario = None
+
+    # 1. Inicio de sesión mediante correo verificado.
     if "@" in identificador:
         perfil = db.query(models.Cliente).filter(
-            func.lower(models.Cliente.correo) == identificador,
+            func.lower(models.Cliente.correo).collate(colacion) == identificador.lower(),
             models.Cliente.correo_verificado.is_(True),
             models.Cliente.archivado.is_(False),
-        ).first()
-        db_usuario = (db.query(models.Usuario).filter(
-            models.Usuario.username == perfil.cedula,
-            models.Usuario.rol == "cliente",
-        ).first() if perfil else None)
-    else:
-        db_usuario = db.query(models.Usuario).filter(models.Usuario.username == identificador).first()
 
-    if not db_usuario or not db_usuario.activo or not security.verify_password(usuario.password, db_usuario.hashed_password):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario o contraseña incorrectos")
-    
-    access_token = security.create_access_token(data={"sub": db_usuario.username, "rol": db_usuario.rol, "pv": _version_clave(db_usuario.hashed_password)})
+        ).first()
+
+        if perfil:
+            db_usuario = db.query(models.Usuario).filter(
+                models.Usuario.username == perfil.cedula,
+                models.Usuario.rol == "cliente",
+            ).first()
+
+    else:
+        # 2. Buscar nombre de usuario personalizado.
+        perfil = db.query(models.Cliente).filter(
+
+            models.Cliente.nombre_usuario.collate(colacion) == identificador,
+            models.Cliente.archivado.is_(False),
+        ).first()
+
+        if perfil:
+
+            db_usuario = db.query(models.Usuario).filter(
+                models.Usuario.username == perfil.cedula,
+                models.Usuario.rol == "cliente",
+            ).first()
+        else:
+            # 3. Cédula o cuenta administrativa.
+            db_usuario = db.query(models.Usuario).filter(
+                models.Usuario.username.collate(colacion) == identificador
+            ).first()
+
+    if (
+        not db_usuario
+        or not db_usuario.activo
+        or not security.verify_password(usuario.password, db_usuario.hashed_password)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuario o contraseña incorrectos"
+        )
+
+    access_token = security.create_access_token(
+        data={
+            "sub": db_usuario.username,
+            "rol": db_usuario.rol,
+            "pv": _version_clave(db_usuario.hashed_password)
+        }
+    )
+
     return {"access_token": access_token, "token_type": "bearer"}
 
 
 @app.post("/auth/activar")
 def activar_cuenta(datos: schemas.ActivacionCuenta, db: Session = Depends(get_db)):
-    """Activar una cuenta PWA usando el enlace enviado por correo."""
+    """Activar una cuenta PWA y guardar el nombre de usuario."""
+
     huella = hashlib.sha256(datos.token.encode("utf-8")).hexdigest()
+
     cuenta = db.query(models.Usuario).filter(
         models.Usuario.token_activacion_hash == huella,
         models.Usuario.activo.is_(False),
     ).first()
-    if cuenta is None or cuenta.token_activacion_expira is None or cuenta.token_activacion_expira < datetime.now(timezone.utc).replace(tzinfo=None):
-        raise HTTPException(status_code=400, detail="Enlace invalido o vencido. Solicita uno nuevo al restaurante")
+
+    if (
+        cuenta is None
+        or cuenta.token_activacion_expira is None
+        or cuenta.token_activacion_expira < _ahora()
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Enlace invalido o vencido. Solicita uno nuevo al restaurante"
+        )
+
+    perfil = db.query(models.Cliente).filter(
+        models.Cliente.cedula == cuenta.username
+    ).first()
+
+    if perfil is None or perfil.archivado:
+        raise HTTPException(status_code=403, detail="Cuenta no disponible")
+
     if datos.password == cuenta.username:
-        raise HTTPException(status_code=422, detail="Elige una contrasena distinta a tu cedula y a claves comunes")
+        raise HTTPException(
+            status_code=422,
+            detail="Elige una contrasena distinta a tu cedula y a claves comunes"
+        )
+
+    nombre_usuario = datos.nombre_usuario
+
+    if nombre_usuario:
+        nombre_usuario = nombre_usuario.strip().lower()
+
+        if nombre_usuario == cuenta.username.lower():
+            raise HTTPException(
+                status_code=422,
+                detail="El nombre de usuario debe ser distinto a tu cedula"
+            )
+
+        usuario_existente = db.query(models.Usuario).filter(
+            func.lower(models.Usuario.username) == nombre_usuario
+        ).first()
+
+        alias_existente = db.query(models.Cliente).filter(
+            func.lower(models.Cliente.nombre_usuario) == nombre_usuario,
+            models.Cliente.id != perfil.id
+        ).first()
+
+        if usuario_existente or alias_existente:
+            raise HTTPException(
+                status_code=409,
+                detail="Este nombre de usuario ya esta ocupado"
+            )
+
+        perfil.nombre_usuario = nombre_usuario
+
     cuenta.hashed_password = security.get_password_hash(datos.password)
     cuenta.activo = True
     cuenta.token_activacion_hash = None
     cuenta.token_activacion_expira = None
-    perfil = db.query(models.Cliente).filter(models.Cliente.cedula == cuenta.username).first()
-    if perfil and perfil.correo and not invitaciones.direccion_ficticia(perfil.correo):
-        perfil.correo_verificado = True  # Activación: confirmó tener acceso al correo.
+
+    if perfil.correo and not invitaciones.direccion_ficticia(perfil.correo):
+        perfil.correo_verificado = True
+
     db.commit()
+
     return {"mensaje": "Cuenta activada. Ya puedes iniciar sesion"}
 
 
@@ -348,12 +442,15 @@ def _recuperacion_permitida(cedula: str, ip: str) -> bool:
 def solicitar_recuperacion(datos: schemas.SolicitudRecuperacion, request: Request, db: Session = Depends(get_db)):
     """Respuesta neutra evita revelar qué cédulas tienen cuenta. Aplicar rate-limit adicional."""
     respuesta = {"mensaje": "Si existe una cuenta activa con correo verificado, recibirás instrucciones"}
+
     if not _recuperacion_permitida(datos.identificador, request.client.host if request.client else "desconocida"):
         return respuesta
-    identificador = datos.identificador
+
+    identificador = datos.identificador.strip()
+
     if "@" in identificador:
         perfil = db.query(models.Cliente).filter(
-            func.lower(models.Cliente.correo) == identificador,
+            func.lower(models.Cliente.correo).collate(_colacion_identificador(db)) == identificador.lower(),
             models.Cliente.correo_verificado.is_(True),
             models.Cliente.archivado.is_(False),
         ).first()
@@ -362,15 +459,19 @@ def solicitar_recuperacion(datos: schemas.SolicitudRecuperacion, request: Reques
             models.Cliente.cedula == identificador,
             models.Cliente.archivado.is_(False),
         ).first()
+
     cuenta = (db.query(models.Usuario).filter(
         models.Usuario.username == perfil.cedula,
         models.Usuario.rol == 'cliente',
     ).first() if perfil else None)
+
     if not cuenta or not cuenta.activo or not perfil or not perfil.correo_verificado or invitaciones.direccion_ficticia(perfil.correo):
         return respuesta
+
     token = _preparar_reset(cuenta)
     db.commit()
     invitaciones.enviar_restablecimiento(perfil.correo, perfil.nombres, perfil.cedula, token)
+
     return respuesta
 
 

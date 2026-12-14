@@ -29,6 +29,11 @@ def _enviar(destinatario, asunto, texto):
     if direccion_ficticia(destinatario):
         return False
     modo = os.getenv("IGUANATU_EMAIL_MODE", "disabled").strip().lower()
+    print("[DEBUG SMTP] MODO:", modo)
+    print("[DEBUG SMTP] HOST:", os.getenv("SMTP_HOST"))
+    print("[DEBUG SMTP] USER CONFIGURADO:", bool(os.getenv("SMTP_USER")))
+    print("[DEBUG SMTP] PASSWORD CONFIGURADA:", bool(os.getenv("SMTP_PASSWORD")))
+    print("[DEBUG SMTP] FROM:", os.getenv("SMTP_FROM"))
     if modo == "console":
         if os.getenv("IGUANATU_APP_ENV", "development").lower() != "development":
             return False

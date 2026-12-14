@@ -89,6 +89,19 @@ class ActivacionCuenta(BaseModel):
     model_config = ConfigDict(extra="forbid")
     token: str = Field(min_length=20, max_length=256)
     password: ClaveNueva
+    nombre_usuario: str | None = Field(
+        default=None,
+        min_length=3,
+        max_length=30,
+        pattern=r"^[a-zA-Z0-9_.-]+$"
+    )
+
+    @field_validator("nombre_usuario")
+    @classmethod
+    def normalizar_nombre_usuario(cls, valor):
+        if valor is None:
+            return None
+        return valor.strip().lower()
 
 class CorreoCliente(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -170,7 +183,7 @@ class SolicitudRecuperacion(BaseModel):
     @field_validator("identificador")
     @classmethod
     def validar_identificador(cls, valor):
-        valor = valor.strip().lower()
+        valor = valor.strip()
         if re.fullmatch(r"\d{10}", valor) or re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", valor):
             return valor
         raise ValueError("Escribe una cédula de 10 dígitos o un correo válido")
