@@ -1,6 +1,8 @@
 import { Fragment, useState, useEffect } from 'react'
 import axios from 'axios'
 import ConsumoPeriodo from './ConsumoPeriodo'
+import { CampanaCumpleanios, FrecuenciasPromociones, ValidarCupones } from './CampanaCupones'
+import { CorregirCumpleanios, CumpleEnMostrador } from './CumpleaniosCliente'
 
 // La validacion del navegador da respuesta inmediata; FastAPI vuelve a validarlo.
 function cedulaGuayasValida(c) {
@@ -34,6 +36,7 @@ function App() {
   const [detalleVenta, setDetalleVenta] = useState(null)
   // === MEJORA 04: PROMOCIONES Y CANJES ===
   const [promociones, setPromociones] = useState([])
+  const [pestanaCupones, setPestanaCupones] = useState('promociones')
   const [cupones, setCupones] = useState([])
   const [cedulaCanje, setCedulaCanje] = useState('')
   const [promocionCanjeId, setPromocionCanjeId] = useState('')
@@ -494,16 +497,21 @@ useEffect(() => {
     if (consultaCanje && !consultaCanje.promociones.some(p => p.id === promocion.id && p.puede_canjear)) {
       return setMensajeFidelizacion('❌ Esta promoción no está disponible para el nivel y saldo del cliente.')
     }
-    if (cliente.puntos_acumulados < promocion.costo_puntos) {
+    const pendiente = consultaCanje?.promociones.find(p => p.id === promocion.id)?.cupon_pendiente_id
+    if (!pendiente && cliente.puntos_acumulados < promocion.costo_puntos) {
       return setMensajeFidelizacion('❌ El cliente no tiene puntos suficientes.')
     }
-    if (!window.confirm(`¿Canjear ${promocion.costo_puntos} puntos de ${cliente.nombres} por ${promocion.nombre}?`)) return
+    const pregunta = pendiente ? '¿Consultar el cupón pendiente de este cliente?' : `¿Canjear ${promocion.costo_puntos} puntos de ${cliente.nombres} por ${promocion.nombre}?`
+    if (!window.confirm(pregunta)) return
     setProcesandoCanje(true)
     try {
       const respuesta = await axios.post('http://127.0.0.1:8000/canjes', {
         cliente_id: cliente.id, promocion_id: promocion.id,
       }, { headers: { Authorization: `Bearer ${token}` } })
-      setMensajeFidelizacion(`✅ Cupón #${respuesta.data.cupon_id} emitido. Nuevo saldo: ${respuesta.data.saldo_actual} puntos.`)
+      const { codigo, cupon_id, saldo_actual, emitido } = respuesta.data
+      const valor = codigo ? ` · Código ${codigo}` : ''
+      const operacion = emitido === false ? 'pendiente' : 'emitido'
+      setMensajeFidelizacion(`✅ Cupón #${cupon_id} ${operacion}${valor}. Saldo: ${saldo_actual} puntos.`)
       setCedulaCanje(''); setPromocionCanjeId(''); setConsultaCanje(null)
       setRefreshCount(x => x + 1)
       setActualizarFidelizacion(x => x + 1)
@@ -816,7 +824,7 @@ useEffect(() => {
           )}
 
           {menuActivo === 'cuentas' && (
-            <section style={{ padding: '24px', borderRadius: '10px', background: 'white', maxWidth: '770px' }}>
+            <section style={{ padding: '24px', borderRadius: '10px', background: 'white', maxWidth: '770px', width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
               <h2>🔐 Cuentas PWA y correos</h2>
               <p style={{ color: '#65717d', lineHeight: 1.6 }}>
                 La cédula y, tras verificarlo, el correo pueden utilizarse para ingresar. Para cambios de correo sin acceso al anterior se requiere comprobación presencial y contraseña administrativa. Nunca se reenvían contraseñas existentes.
@@ -863,6 +871,7 @@ useEffect(() => {
                 </button>
                 {mensajeCuenta && <p role="status" style={{ margin: 0 }}>{mensajeCuenta}</p>}
               </form>
+              <CorregirCumpleanios token={token} apiUrl="http://127.0.0.1:8000" />
               <hr style={{ margin: '25px 0' }}/>
               <h3>🗄️ Clientes archivados</h3>
               <p style={{ color: '#65717d' }}>Archivar evita nuevos movimientos y bloquea la PWA; conserva el historial por auditoría.</p>
@@ -885,10 +894,21 @@ useEffect(() => {
             <section style={{ display: 'grid', gap: '20px' }}>
               <header style={{ background: 'white', padding: '22px', borderRadius: '10px' }}>
                 <h2 style={{ margin: '0 0 8px', color: '#343a40' }}>🎁 Promociones y Canjes</h2>
-                <p style={{ margin: 0, color: '#6c757d' }}>Administra las recompensas de IguanaTu. Al canjear se descuentan puntos y se emite un cupón.</p>
+                <nav className="pestanas-cupones" aria-label="Promociones y Canjes">
+                  <button type="button" aria-pressed={pestanaCupones === 'promociones'} onClick={() => setPestanaCupones('promociones')}>Promociones</button>
+                  <button type="button" aria-pressed={pestanaCupones === 'cumpleanios'} onClick={() => setPestanaCupones('cumpleanios')}>Cumpleaños</button>
+                  <button type="button" aria-pressed={pestanaCupones === 'validar'} onClick={() => setPestanaCupones('validar')}>Validar cupones</button>
+                </nav>
                 {mensajeFidelizacion && <p role="status" style={{ background: mensajeFidelizacion.startsWith('✅') ? '#d4edda' : '#f8d7da', borderRadius: '6px', padding: '12px', color: '#343a40' }}>{mensajeFidelizacion}</p>}
               </header>
 
+              {pestanaCupones === 'cumpleanios' && <CampanaCumpleanios token={token} apiUrl="http://127.0.0.1:8000"
+                promociones={promociones} alGuardar={() => setActualizarFidelizacion(x => x + 1)} />}
+              {pestanaCupones === 'validar' && <ValidarCupones token={token} apiUrl="http://127.0.0.1:8000"
+                alConfirmar={() => setActualizarFidelizacion(x => x + 1)} />}
+              {pestanaCupones === 'promociones' && <>
+                <FrecuenciasPromociones token={token} apiUrl="http://127.0.0.1:8000"
+                  promociones={promociones} revision={actualizarFidelizacion} />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
                 <div style={{ background: 'white', padding: '22px', borderRadius: '10px' }}>
                   <h3 style={{ marginTop: 0 }}>Crear promoción</h3>
@@ -909,14 +929,20 @@ useEffect(() => {
                     {consultaCanje && <div style={{background:'#edf8f2',padding:12,borderRadius:8}}>
                       <strong>{consultaCanje.cliente} · Nivel {consultaCanje.nivel === 'Basico' ? 'Básico' : consultaCanje.nivel}</strong>
                       <p style={{margin:'5px 0'}}>Saldo: {consultaCanje.saldo} puntos · Históricamente ganados: {consultaCanje.puntos_historicos}</p>
-                      {consultaCanje.promociones.map(pr => <p key={pr.id} style={{margin:'5px 0',color:pr.puede_canjear?'#126b40':'#844d23'}}>{pr.puede_canjear ? '✅' : '🔒'} {pr.nombre}: {pr.motivo}</p>)}
+                      {consultaCanje.promociones.map(pr => <p key={pr.id} style={{margin:'5px 0',color:pr.puede_canjear?'#126b40':'#626b67'}}>{pr.puede_canjear ? '✅' : '🔒'} {pr.nombre}: {pr.motivo}</p>)}
                     </div>}
                     <label>Promoción<select required value={promocionCanjeId} onChange={e => setPromocionCanjeId(e.target.value)} style={{ display: 'block', width: '100%', boxSizing: 'border-box', padding: '10px', marginTop: '5px' }}>
                       <option value="">Selecciona una promoción activa</option>
-                      {(consultaCanje?.promociones || []).filter(p => p.puede_canjear).map(p => <option key={p.id} value={p.id}>{p.nombre} — {p.costo_puntos} puntos</option>)}
+                      {(consultaCanje?.promociones || []).map(p => (
+                        <option key={p.id} value={p.id} disabled={!p.puede_canjear}>
+                          {p.nombre} · {p.costo_puntos} puntos{!p.puede_canjear && " · " + p.motivo}
+                        </option>
+                      ))}
                     </select></label>
                     <button type="submit" disabled={procesandoCanje} style={{ padding: '11px', background: procesandoCanje ? '#adb5bd' : '#198754', color: 'white', border: 'none', borderRadius: '6px', cursor: procesandoCanje ? 'not-allowed' : 'pointer' }}>{procesandoCanje ? 'Procesando...' : 'Confirmar canje y emitir cupón'}</button>
                   </form>
+                  {consultaCanje && <CumpleEnMostrador key={consultaCanje.cedula} cedula={consultaCanje.cedula}
+                    token={token} apiUrl="http://127.0.0.1:8000" />}
                 </div>
               </div>
 
@@ -938,11 +964,12 @@ useEffect(() => {
                   <thead><tr style={{ textAlign: 'left', background: '#f8f9fa' }}><th style={{ padding: '10px' }}>Cupón</th><th>Cliente</th><th>Promoción</th><th>Fecha</th><th>Estado</th><th>Acción</th></tr></thead>
                   <tbody>{cupones.map(c => <tr key={c.id} style={{ borderBottom: '1px solid #e9ecef' }}>
                     <td style={{ padding: '10px' }}>#{c.id}</td><td>{c.cliente}</td><td>{c.promocion}</td><td>{c.fecha_emision?.replace('T', ' ').slice(0, 19)}</td><td>{c.estado}</td>
-                    <td>{c.estado === 'disponible' && <button type="button" onClick={() => marcarCuponUsado(c)}>Marcar utilizado</button>}</td>
+                    <td>{c.estado === 'disponible' && (c.requiere_codigo ? 'Validar por código' : <button type="button" onClick={() => marcarCuponUsado(c)}>Marcar utilizado</button>)}</td>
                   </tr>)}</tbody>
                 </table>
                 {cupones.length === 0 && <p style={{ color: '#6c757d' }}>Todavía no hay cupones emitidos.</p>}
               </div>
+              </>}
             </section>
           )}
 

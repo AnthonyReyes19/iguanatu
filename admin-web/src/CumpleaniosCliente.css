@@ -1,0 +1,61 @@
+.cumple-cliente {
+  border: 1px solid #d4ddd8;
+  border-radius: 8px;
+  margin-top: 1rem;
+  padding: 1rem;
+  text-align: left;
+}
+
+.cumple-cliente h3,
+.cumple-cliente h4 {
+  margin: 0 0 .7rem;
+}
+
+.cumple-cliente-form {
+  display: grid;
+  gap: .65rem;
+}
+
+.cumple-cliente-form label {
+  display: grid;
+  gap: .25rem;
+}
+
+.cumple-cliente-form input,
+.cumple-cliente-form textarea {
+  border: 1px solid #adbab2;
+  border-radius: 5px;
+  box-sizing: border-box;
+  padding: .5rem;
+  width: 100%;
+}
+
+.cumple-fecha {
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cumple-cliente button {
+  background: #22674a;
+  border: 0;
+  border-radius: 5px;
+  color: #fff;
+  cursor: pointer;
+  justify-self: start;
+  padding: .55rem .8rem;
+}
+
+.cumple-cliente button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.cumple-mostrador {
+  background: #edf0ee;
+}
+
+.cumple-mostrador.cumple-disponible {
+  background: #fff3d2;
+  border-color: #cc9c45;
+}

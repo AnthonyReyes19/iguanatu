@@ -1,0 +1,49 @@
+.cumpleanios-dorado {
+  background: linear-gradient(120deg, #fff8df, #f4d78d);
+  border: 1px solid #cd9c3a;
+  color: #422805;
+}
+
+.cumpleanios-dorado .boton-primario {
+  background: #6f460e;
+  color: #fff9e9;
+}
+
+.tarjeta.cumpleanios-bloqueado {
+  background: #edf0ee;
+  border: 1px solid #d5dad7;
+  color: #3f4944;
+}
+
+.cumpleanios-bloqueado .chip {
+  background: #dde2df;
+  color: #3f4944;
+}
+
+.promo-con-cupon .promo-pie {
+  align-items: flex-start;
+  display: grid;
+  gap: .55rem;
+  margin-top: auto;
+}
+
+.codigo-cupon-cliente {
+  margin-top: .7rem;
+}
+
+.codigo-cupon-cliente summary {
+  color: #185c40;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.codigo-cupon-cliente strong {
+  display: block;
+  font-family: ui-monospace, monospace;
+  letter-spacing: .07em;
+  overflow-wrap: anywhere;
+}
+
+.fila-cupon-normal > div {
+  min-width: 0;
+}

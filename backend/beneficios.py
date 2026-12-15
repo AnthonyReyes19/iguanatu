@@ -1,12 +1,15 @@
 """Vinculación RUC y campaña de cumpleaños."""
-from datetime import date
+from datetime import date, datetime, timezone
 from secrets import token_hex
 
 from fastapi import HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import inspect
 
 from models import Cliente, Parametro, Promocion
-from modelos_fidelizacion import ConfiguracionFidelizacion, CuponCumple, PerfilFidelizacion
+from modelos_fidelizacion import (
+    ConfiguracionFidelizacion, CorreccionCumpleanios, CuponCumple, PerfilFidelizacion, ReglaPromocion,
+)
 from importacion_consumos import bloquear_configuracion, hoy_local
 
 
@@ -20,9 +23,24 @@ class CampanaCumple(BaseModel):
     promocion_id: int | None = Field(default=None, gt=0)
 
 
+class PremioCumple(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    nombre: str = Field(min_length=3, max_length=100)
+    descripcion: str = Field(min_length=3, max_length=255)
+
+
 class FechaCumple(BaseModel):
     mes: int = Field(ge=1, le=12)
     dia: int = Field(ge=1, le=31)
+
+
+class CorregirFechaCumple(FechaCumple):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    mes_anterior: int | None = Field(ge=1, le=12)
+    dia_anterior: int | None = Field(ge=1, le=31)
+    motivo: str = Field(min_length=5, max_length=255)
 
 
 class CodigoCumple(BaseModel):
@@ -83,16 +101,44 @@ def configurar_campana(db, datos):
         promocion = db.query(Promocion).filter_by(id=datos.promocion_id, activa=True).with_for_update().first()
         if promocion is None:
             raise HTTPException(422, "Selecciona una promoción activa")
+    if inspect(db.connection()).has_table("reglas_promocion"):
+        promociones = {configuracion.promocion_cumple_id, datos.promocion_id} - {None}
+        for promocion_id in promociones:
+            regla = db.get(ReglaPromocion, promocion_id)
+            if regla is None:
+                db.add(ReglaPromocion(promocion_id=promocion_id, cumpleanios=True))
+            else:
+                regla.cumpleanios = True
     configuracion.promocion_cumple_id = datos.promocion_id
     db.commit()
     return {"promocion_id": datos.promocion_id}
 
 
-def guardar_cumple(db, cliente, datos):
+def resumen_premio_cumple(promocion):
+    return {"id": promocion.id, "nombre": promocion.nombre, "activa": promocion.activa, "costo_puntos": 0}
+
+
+def crear_premio_cumple(db, datos):
+    bloquear_configuracion(db)
+    promocion = Promocion(nombre=datos.nombre, descripcion=datos.descripcion,
+                          costo_puntos=0, nivel_minimo="Basico", activa=True)
+    db.add(promocion)
+    db.flush()
+    db.add(ReglaPromocion(promocion_id=promocion.id, cumpleanios=True))
+    resultado = resumen_premio_cumple(promocion)
+    db.commit()
+    return resultado
+
+
+def validar_fecha_cumple(datos):
     try:
         date(2000, datos.mes, datos.dia)
     except ValueError as exc:
         raise HTTPException(422, "El día no corresponde al mes seleccionado") from exc
+
+
+def guardar_cumple(db, cliente, datos):
+    validar_fecha_cumple(datos)
     perfil = perfil_para_editar(db, cliente.id)
     # Los cambios se realizan por soporte después de confirmar la información con el titular.
     if perfil.cumple_mes and (perfil.cumple_mes, perfil.cumple_dia) != (datos.mes, datos.dia):
@@ -103,11 +149,47 @@ def guardar_cumple(db, cliente, datos):
     return {"mes": datos.mes, "dia": datos.dia}
 
 
+def cliente_activo_por_cedula(db, cedula):
+    cliente = db.query(Cliente).filter_by(cedula=cedula, archivado=False).one_or_none()
+    if cliente is None:
+        raise HTTPException(404, "Cliente activo no encontrado")
+    return cliente
+
+
+def consultar_cumple_en_mostrador(db, cliente):
+    resultado = consultar_cumple(db, cliente)
+    if resultado["cupon"] is not None:
+        resultado["cupon"].pop("codigo", None)
+    return {"cliente": f"{cliente.nombres} {cliente.apellidos}".strip(), **resultado}
+
+
+def corregir_cumple(db, cliente, datos, administrador_id):
+    validar_fecha_cumple(datos)
+    if not inspect(db.connection()).has_table(CorreccionCumpleanios.__tablename__):
+        raise HTTPException(503, "Prepara la tabla de correcciones de cumpleaños en MySQL")
+    bloquear_configuracion(db)
+    perfil = perfil_para_editar(db, cliente.id)
+    anterior = (perfil.cumple_mes, perfil.cumple_dia)
+    nueva = (datos.mes, datos.dia)
+    if anterior == nueva:
+        return {"cambio": False, **consultar_cumple_en_mostrador(db, cliente)}
+    if anterior != (datos.mes_anterior, datos.dia_anterior):
+        raise HTTPException(409, "La fecha cambió. Vuelve a consultar al cliente antes de corregirla.")
+    db.add(CorreccionCumpleanios(
+        cliente_id=cliente.id, administrador_id=administrador_id,
+        mes_anterior=anterior[0], dia_anterior=anterior[1], mes=datos.mes, dia=datos.dia,
+        motivo=datos.motivo, fecha=datetime.now(timezone.utc).replace(tzinfo=None),
+    ))
+    perfil.cumple_mes, perfil.cumple_dia = nueva
+    db.commit()
+    return {"cambio": True, **consultar_cumple_en_mostrador(db, cliente)}
+
+
 def datos_cupon(cupon, hoy):
     if cupon is None:
         return None
     estado = "canjeado" if cupon.canjeado else "disponible" if cupon.valido_el == hoy else "vencido"
-    return {"nombre": cupon.nombre, "descripcion": cupon.descripcion, "valido_el": cupon.valido_el,
+    return {"nombre": cupon.nombre, "descripcion": cupon.descripcion, "valido_el": cupon.valido_el, "costo_puntos": 0,
             "codigo": cupon.codigo if estado == "disponible" else None, "estado": estado}
 
 

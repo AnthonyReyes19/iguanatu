@@ -52,7 +52,16 @@ export function MiConsumo({ api, token, actualizacion }) {
   )
 }
 
-export function MiCumple({ api, token, actualizacion }) {
+function mensajeCumple(datos) {
+  if (!datos) return ''
+  if (!datos.mes) return 'Registra el día y el mes de tu cumpleaños en Mi cuenta.'
+  if (datos.cupon?.estado === 'canjeado') return 'Ya canjeaste tu premio de cumpleaños este año.'
+  if (datos.cupon?.estado === 'vencido') return 'Tu cupón de cumpleaños de este año venció.'
+  if (!datos.promocion) return 'La campaña de cumpleaños no está activa.'
+  return 'Podrás reclamar tu premio el día de tu cumpleaños.'
+}
+
+export function MiCumple({ api, token, actualizacion, perfil = false, destacada = false, alReclamar }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -61,7 +70,10 @@ export function MiCumple({ api, token, actualizacion }) {
   useEffect(() => {
     const ctrl = new AbortController()
     api.get(ruta, { signal: ctrl.signal, headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => setDatos(r.data))
+      .then((r) => {
+        setDatos(r.data)
+        setError('')
+      })
       .catch((e) => { if (e.code !== 'ERR_CANCELED') setError(errorApi(e)) })
     return () => ctrl.abort()
   }, [api, token, revision, actualizacion])
@@ -76,6 +88,7 @@ export function MiCumple({ api, token, actualizacion }) {
       } else {
         const r = await api.post(destino, null, { headers: { Authorization: `Bearer ${token}` } })
         setDatos((previo) => ({ ...previo, cupon: r.data, puede_reclamar: false }))
+        alReclamar?.()
       }
       setRevision((n) => n + 1)
     } catch (e) {
@@ -91,10 +104,13 @@ export function MiCumple({ api, token, actualizacion }) {
     return ejecutar('put', ruta, { mes: Number(campos.get('mes')), dia: Number(campos.get('dia')) })
   }
 
-  return (
+  if (perfil) return (
     <section className="tarjeta">
-      <h2>Cupón de cumpleaños</h2>
+      <h2>Mi cumpleaños</h2>
       {error && <p className="mensaje-error" role="alert">{error}</p>}
+      {datos?.mes && <p className="ayuda">
+        Cumpleaños registrado: {datos.dia}/{datos.mes}. Para corregirlo, contacta al restaurante.
+      </p>}
       {datos && !datos.mes && <>
         <p className="ayuda">Si quieres recibir el beneficio, registra el día y el mes de tu cumpleaños.</p>
         <form className="formulario-clave" onSubmit={guardar}>
@@ -103,16 +119,41 @@ export function MiCumple({ api, token, actualizacion }) {
           <button className="boton-primario" type="submit" disabled={ocupado}>Guardar cumpleaños</button>
         </form>
       </>}
+    </section>
+  )
+
+  if (destacada) {
+    const cuponActivo = datos?.cupon?.estado === 'disponible'
+    const dorada = datos?.puede_reclamar || cuponActivo
+    return (
+      <section className={`tarjeta ${dorada ? 'cumpleanios-dorado' : 'cumpleanios-bloqueado'}`}>
+        <div className="cabecera-seccion">
+          <h2>{dorada ? '¡Feliz cumpleaños!' : 'Premio de cumpleaños'}</h2>
+          <span className="chip">0 puntos</span>
+        </div>
+        {(datos?.cupon?.nombre || datos?.promocion) && <p>{datos.cupon?.nombre || datos.promocion}</p>}
+        {error && <p className="mensaje-error" role="alert">{error}</p>}
+        {!dorada && datos && <p className="ayuda">{mensajeCumple(datos)}</p>}
+        {datos?.puede_reclamar && <button type="button" className="boton-primario" disabled={ocupado}
+          onClick={() => ejecutar('post', `${ruta}/cupon`)}>Reclamar mi cupón</button>}
+        {cuponActivo && <button type="button" className="boton-primario" onClick={alReclamar}>Ver mi cupón</button>}
+      </section>
+    )
+  }
+
+  return (
+    <section className="tarjeta">
+      <h2>Cupón de cumpleaños</h2>
+      {error && <p className="mensaje-error" role="alert">{error}</p>}
       {datos?.mes && <p className="ayuda">Cumpleaños registrado: {datos.dia}/{datos.mes}.</p>}
-      {datos?.mes && datos.promocion && !datos.puede_reclamar && !datos.cupon &&
-        <p className="ayuda">{datos.promocion}. Disponible durante tu cumpleaños.</p>}
-      {datos?.puede_reclamar && <button type="button" className="boton-primario" disabled={ocupado}
-        onClick={() => ejecutar('post', `${ruta}/cupon`)}>Reclamar mi cupón</button>}
+      {datos && !datos.cupon && <p className="ayuda">
+        {datos.puede_reclamar ? 'Tu premio ya está disponible en Promociones.' : mensajeCumple(datos)}
+      </p>}
       {datos?.cupon && <div className="fila">
         <div>
           <strong>{datos.cupon.nombre}</strong>
           {datos.cupon.descripcion && <span>{datos.cupon.descripcion}</span>}
-          <span>Válido el {dia.format(new Date(datos.cupon.valido_el))}</span>
+          <span>0 puntos · Válido el {dia.format(new Date(datos.cupon.valido_el))}</span>
           {datos.cupon.codigo && <small>Muestra este código en el restaurante para canjearlo.</small>}
         </div>
         <b>{datos.cupon.codigo ?? datos.cupon.estado}</b>

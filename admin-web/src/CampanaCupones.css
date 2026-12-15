@@ -1,0 +1,57 @@
+.pestanas-cupones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+}
+
+.panel-cupones {
+  background: #fff;
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+.panel-cupones label {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  margin-bottom: .75rem;
+}
+
+.panel-cupones input,
+.panel-cupones select {
+  border: 1px solid #b1c2b7;
+  border-radius: 5px;
+  color: inherit;
+  max-width: 100%;
+  padding: .5rem;
+}
+
+.pestanas-cupones button,
+.panel-cupones button {
+  background: #fff;
+  border: 1px solid #22674a;
+  border-radius: 5px;
+  color: #19533a;
+  cursor: pointer;
+  font-weight: 600;
+  padding: .55rem .8rem;
+}
+
+.pestanas-cupones button[aria-pressed="true"],
+.panel-cupones button {
+  background: #22674a;
+  color: #fff;
+}
+
+.panel-cupones button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.cupon-consultado {
+  background: #ebf6ef;
+  border-radius: 6px;
+  margin-top: 1rem;
+  padding: .9rem;
+}

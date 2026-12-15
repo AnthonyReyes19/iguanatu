@@ -6,6 +6,7 @@ from threading import Lock
 from time import monotonic
 from datetime import timedelta
 import invitaciones
+import cupones_promocion
 import joblib
 import pandas as pd
 from datetime import datetime, timezone
@@ -13,7 +14,9 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import FastAPI, Depends, HTTPException, Query, status, Response, Request
 from rutas_fidelizacion import crear_router_fidelizacion
-from importacion_consumos import PUNTOS_PERIODO, proteger_compra_manual
+from rutas_cupones import crear_router_cupones
+from importacion_consumos import PUNTOS_PERIODO, hoy_local, proteger_compra_manual
+from modelos_fidelizacion import CodigoCuponPromocion
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy import or_, func
 import jwt
@@ -1151,14 +1154,25 @@ def promociones_por_cedula(
     nivel, historicos = nivel_de_cliente(db, cliente.id)
     saldo = int(cliente.puntos_acumulados or 0)
     promociones = db.query(models.Promocion).filter(models.Promocion.activa.is_(True)).order_by(models.Promocion.id).all()
+    cupones_activos = cupones_promocion.habilitado(db)
+    if cupones_activos:
+        reservadas = cupones_promocion.promociones_cumple(db)
+        promociones = [p for p in promociones if p.id not in reservadas]
+    estados = cupones_promocion.datos_catalogo(db, cliente.id, promociones, hoy_local()) if cupones_activos else {}
     disponibles = []
     for promocion in promociones:
         nivel_ok = promocion_compatible(nivel, promocion.nivel_minimo)
         puntos_ok = saldo >= int(promocion.costo_puntos or 0)
+        estado = estados.get(promocion.id, {})
+        pendiente = estado.get("cupon_pendiente_id")
+        desde = estado.get("disponible_desde")
         disponibles.append({**_promocion_respuesta(promocion),
-            "puede_canjear": nivel_ok and puntos_ok,
+            "puede_canjear": bool(pendiente or (nivel_ok and puntos_ok and desde is None)),
             "cumple_nivel": nivel_ok, "cumple_puntos": puntos_ok,
-            "motivo": ("Disponible" if nivel_ok and puntos_ok else
+            "cupon_pendiente_id": pendiente,
+            "motivo": ("Cupón pendiente de entregar" if pendiente else
+                       f"Disponible desde {desde}" if desde else
+                       "Disponible" if nivel_ok and puntos_ok else
                        f"Requiere nivel {promocion.nivel_minimo}" if not nivel_ok else
                        f"Faltan {int(promocion.costo_puntos or 0)-saldo} puntos")})
     return {"cliente_id": cliente.id, "cliente": f"{cliente.nombres} {cliente.apellidos}",
@@ -1172,6 +1186,9 @@ def canjear_puntos(
     db: Session = Depends(get_db),
     administrador: models.Usuario = Depends(exigir_administrador),
 ):
+    if cupones_promocion.habilitado(db):
+        return cupones_promocion.emitir(db, canje.cliente_id, canje.promocion_id,
+                                      nivel_de_cliente, promocion_compatible)
     # El saldo se bloquea en MySQL hasta confirmar o revertir la operacion.
     # Esto evita que dos canjes simultaneos gasten los mismos puntos.
     try:
@@ -1235,11 +1252,16 @@ def listar_cupones(
     if cliente_id is not None:
         consulta = consulta.filter(models.Cupon.cliente_id == cliente_id)
     filas = consulta.order_by(models.Cupon.id.desc()).limit(limite).all()
+    ids = [cupon.id for cupon, _, _ in filas]
+    codigos = set()
+    if ids and cupones_promocion.habilitado(db):
+        codigos = {i for (i,) in db.query(CodigoCuponPromocion.cupon_id).filter(CodigoCuponPromocion.cupon_id.in_(ids))}
     return [{
         "id": cupon.id, "cliente_id": cliente.id,
         "cliente": f"{cliente.nombres} {cliente.apellidos}",
         "cedula": cliente.cedula, "promocion": promocion.nombre,
         "estado": cupon.estado, "fecha_emision": cupon.fecha_emision,
+        "requiere_codigo": cupon.id in codigos,
     } for cupon, cliente, promocion in filas]
 
 
@@ -1250,7 +1272,10 @@ def usar_cupon(
     administrador: models.Usuario = Depends(exigir_administrador),
 ):
     # Usar el cupon no descuenta puntos por segunda vez.
+    cupones_activos = cupones_promocion.habilitado(db)
     try:
+        if cupones_activos:
+            cupones_promocion.bloquear_configuracion(db)
         cupon = (db.query(models.Cupon)
                  .filter(models.Cupon.id == cupon_id)
                  .with_for_update().first())
@@ -1258,6 +1283,8 @@ def usar_cupon(
             raise HTTPException(status_code=404, detail="Cupon no encontrado")
         if cupon.estado != "disponible":
             raise HTTPException(status_code=409, detail="Este cupon no esta disponible")
+        if cupones_activos and db.get(CodigoCuponPromocion, cupon_id) is not None:
+            raise HTTPException(status_code=409, detail="Confirma la entrega usando el código del cupón")
         cupon.estado = "canjeado"
         db.commit()
         return {"id": cupon.id, "estado": cupon.estado, "mensaje": "Cupon utilizado correctamente"}
@@ -1370,17 +1397,25 @@ def promociones_para_mi(
     db: Session = Depends(get_db),
     usuario: models.Usuario = Depends(exigir_cliente),
 ):
-    """Catalogo de promociones activas: consulta, no canje desde la PWA."""
+    """Catálogo de promociones normales con elegibilidad y próxima emisión."""
     response.headers["Cache-Control"] = "no-store"
     perfil = _perfil_cliente_autenticado(db, usuario)
     promociones = (db.query(models.Promocion)
                    .filter(models.Promocion.activa.is_(True))
                    .order_by(models.Promocion.id.desc()).limit(100).all())
-    nivel, puntos_historicos = nivel_de_cliente(db, perfil.id)
+    nivel, _ = nivel_de_cliente(db, perfil.id)
     saldo = int(perfil.puntos_acumulados or 0)
+    cupones_activos = cupones_promocion.habilitado(db)
+    if cupones_activos:
+        reservadas = cupones_promocion.promociones_cumple(db)
+        promociones = [p for p in promociones if p.id not in reservadas]
+    estados = cupones_promocion.datos_catalogo(db, perfil.id, promociones, hoy_local()) if cupones_activos else {}
     return [{
         **_promocion_respuesta(p),
-        "puede_canjear": promocion_compatible(nivel, p.nivel_minimo) and saldo >= p.costo_puntos,
+        **estados.get(p.id, {}),
+        "emision_habilitada": cupones_activos,
+        "puede_canjear": (promocion_compatible(nivel, p.nivel_minimo) and saldo >= p.costo_puntos
+                          and not estados.get(p.id, {}).get("disponible_desde")),
         "cumple_nivel": promocion_compatible(nivel, p.nivel_minimo),
         "faltan_puntos": max(0, p.costo_puntos-saldo),
         "nivel_cliente": nivel,
@@ -1400,14 +1435,13 @@ def mis_cupones(
              .join(models.Promocion, models.Promocion.id == models.Cupon.promocion_id)
              .filter(models.Cupon.cliente_id == perfil.id)
              .order_by(models.Cupon.id.desc()).limit(100).all())
-    return [{
-        "id": cupon.id,
-        "promocion": promo.nombre,
-        "descripcion": promo.descripcion,
-        "estado": cupon.estado,
-        "costo_puntos": promo.costo_puntos,
-        "fecha_emision": cupon.fecha_emision,
-    } for cupon, promo in filas]
+    ids = [cupon.id for cupon, _ in filas]
+    codigos = {}
+    if ids and cupones_promocion.habilitado(db):
+        codigos = {r.cupon_id: r for r in db.query(CodigoCuponPromocion).filter(CodigoCuponPromocion.cupon_id.in_(ids))}
+    return [cupones_promocion.foto_cupon(cupon, promo, codigos.get(cupon.id)) for cupon, promo in filas]
 
 
 app.include_router(crear_router_fidelizacion(get_db, exigir_administrador, exigir_cliente, _perfil_cliente_autenticado))
+app.include_router(crear_router_cupones(get_db, exigir_administrador, exigir_cliente, _perfil_cliente_autenticado,
+                                       nivel_de_cliente, promocion_compatible))

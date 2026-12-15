@@ -2,7 +2,7 @@ from datetime import date
 from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Path, Query, Response, UploadFile
 from lxml import etree
 from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import TypeAdapter, ValidationError
@@ -128,6 +128,26 @@ def crear_router_fidelizacion(get_db, exigir_admin, exigir_cliente, perfil_clien
     @router.post("/admin/cumpleanios/canjear")
     def usar_cupon(datos: beneficios.CodigoCumple, admin=Depends(exigir_admin), db=Depends(db_fidelizacion)):
         return beneficios.canjear_cumple(db, datos, admin.id)
+
+    @router.get("/admin/clientes/{cedula}/cumpleanios")
+    def cumple_cliente(response: Response, cedula: str = Path(pattern=r"^[0-9]{10}$"),
+                       admin=Depends(exigir_admin), db=Depends(db_fidelizacion)):
+        response.headers["Cache-Control"] = "no-store"
+        return beneficios.consultar_cumple_en_mostrador(db, beneficios.cliente_activo_por_cedula(db, cedula))
+
+    @router.put("/admin/clientes/{cedula}/cumpleanios")
+    def corregir_cumple_cliente(datos: beneficios.CorregirFechaCumple, response: Response,
+                                cedula: str = Path(pattern=r"^[0-9]{10}$"),
+                                admin=Depends(exigir_admin), db=Depends(db_fidelizacion)):
+        response.headers["Cache-Control"] = "no-store"
+        cliente = beneficios.cliente_activo_por_cedula(db, cedula)
+        return beneficios.corregir_cumple(db, cliente, datos, admin.id)
+
+    @router.post("/admin/clientes/{cedula}/cumpleanios/cupon")
+    def emitir_cumple_en_mostrador(response: Response, cedula: str = Path(pattern=r"^[0-9]{10}$"),
+                                  admin=Depends(exigir_admin), db=Depends(db_fidelizacion)):
+        response.headers["Cache-Control"] = "no-store"
+        return beneficios.emitir_cupon(db, beneficios.cliente_activo_por_cedula(db, cedula))
 
     @router.get("/clientes/me/cumpleanios")
     def mi_cumple(response: Response, usuario=Depends(exigir_cliente), db=Depends(db_fidelizacion)):

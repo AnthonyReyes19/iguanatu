@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import './App.css'
 import { MiConsumo, MiCumple } from './ConsumoYBeneficios'
+import { CuponesNormales, PromocionesCliente } from './PromocionesCliente'
 
 const API_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'
 const API = axios.create({ baseURL: API_URL, timeout: 12000 })
@@ -426,6 +427,7 @@ const confirmarActivacion = async (e) => {
         </nav>
 
         {seccion === 'consumo' && <MiConsumo api={API} token={token} actualizacion={actualizacionFidelizacion} />}
+        {seccion === 'cuenta' && <MiCumple api={API} token={token} actualizacion={actualizacionFidelizacion} perfil />}
         {seccion === 'cuenta' && <section className="tarjeta">
           <div className="cabecera-seccion"><h2>Cambiar mi contraseña</h2><span className="chip">Seguridad</span></div>
           <p className="ayuda">{CLAVE_AYUDA} Al guardarla se cerrará la sesión.</p>
@@ -478,14 +480,16 @@ const confirmarActivacion = async (e) => {
           </section>
         </div>}
 
-        {seccion === 'promociones' && <section className="tarjeta"><div className="cabecera-seccion"><h2>Promociones disponibles</h2><span className="chip">{promociones.length} activas</span></div><p className="ayuda">Consulta las recompensas y solicita el canje al personal del restaurante.</p>
-          {promociones.length ? <div className="promo-grid">{promociones.map(p => <article className="promo" key={p.id}><div className="promo-icono" aria-hidden="true">🎁</div><h3>{p.nombre}</h3><p>{p.descripcion}</p><div className="promo-pie"><strong>{p.costo_puntos} pts · Nivel {p.nivel_minimo === 'Basico' ? 'Básico' : p.nivel_minimo}</strong><span className={p.puede_canjear ? 'etiqueta-positiva' : 'etiqueta-neutra'}>{p.puede_canjear ? 'Disponible para canjear' : (!p.cumple_nivel ? `Requiere nivel ${p.nivel_minimo}` : `Te faltan ${p.faltan_puntos} puntos`)}</span></div></article>)}</div> : <EstadoVacio texto="No hay promociones activas en este momento." />}
-        </section>}
-
-        {seccion === 'cupones' && <MiCumple api={API} token={token} actualizacion={actualizacionFidelizacion} />}
-        {seccion === 'cupones' && <section className="tarjeta"><div className="cabecera-seccion"><h2>Mis cupones</h2><span className="chip">{disponibles} disponibles</span></div><p className="ayuda">Los cupones los emite y valida el administrador. Esta pantalla es informativa.</p>
-          {cupones.length ? <div className="lista">{cupones.map(c => <div className="fila" key={c.id}><div><strong>{c.promocion}</strong><span>{c.descripcion}</span><small>Emitido: {fechaLegible(c.fecha_emision)} · Cupón #{c.id}</small></div><span className={c.estado === 'disponible' ? 'etiqueta-positiva' : 'etiqueta-neutra'}>{c.estado}</span></div>)}</div> : <EstadoVacio texto="Todavía no tienes cupones. Consulta las promociones activas." />}
-        </section>}
+        {seccion === 'promociones' && <>
+          <MiCumple api={API} token={token} actualizacion={actualizacionFidelizacion} destacada
+            alReclamar={() => setSeccion('cupones')} />
+          <PromocionesCliente api={API} token={token} promociones={promociones}
+            alObtener={() => { setSeccion('cupones'); actualizar() }} />
+        </>}
+        {seccion === 'cupones' && <>
+          <MiCumple api={API} token={token} actualizacion={actualizacionFidelizacion} />
+          <CuponesNormales cupones={cupones} />
+        </>}
         <p className="pie-app">IguanaTu · Programa de fidelización</p>
       </main>
     </div>

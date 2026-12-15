@@ -2,7 +2,7 @@ from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Integer, JS
                         Numeric, String, UniqueConstraint)
 from sqlalchemy.orm import DeclarativeBase
 
-from models import Cliente, MovimientoPunto, Promocion, Usuario
+from models import Cliente, Cupon, MovimientoPunto, Promocion, Usuario
 
 
 class BaseFidelizacion(DeclarativeBase):
@@ -17,6 +17,21 @@ class PerfilFidelizacion(BaseFidelizacion):
     ruc = Column(String(13), unique=True)
     cumple_mes = Column(Integer)
     cumple_dia = Column(Integer)
+
+
+class CorreccionCumpleanios(BaseFidelizacion):
+    __tablename__ = "correcciones_cumpleanios"
+    __table_args__ = {"mysql_engine": "InnoDB"}
+
+    id = Column(Integer, primary_key=True)
+    cliente_id = Column(Integer, ForeignKey(Cliente.id), nullable=False)
+    administrador_id = Column(Integer, ForeignKey(Usuario.id), nullable=False)
+    mes_anterior = Column(Integer)
+    dia_anterior = Column(Integer)
+    mes = Column(Integer, nullable=False)
+    dia = Column(Integer, nullable=False)
+    motivo = Column(String(255), nullable=False)
+    fecha = Column(DateTime, nullable=False)
 
 
 class ConfiguracionFidelizacion(BaseFidelizacion):
@@ -87,4 +102,26 @@ class CuponCumple(BaseFidelizacion):
     nombre = Column(String(100), nullable=False)
     descripcion = Column(String(255))
     canjeado = Column(Boolean, nullable=False, default=False)
+    canjeado_por_id = Column(Integer, ForeignKey(Usuario.id))
+
+
+class ReglaPromocion(BaseFidelizacion):
+    __tablename__ = "reglas_promocion"
+    __table_args__ = {"mysql_engine": "InnoDB"}
+
+    promocion_id = Column(Integer, ForeignKey(Promocion.id), primary_key=True, autoincrement=False)
+    frecuencia = Column(String(8), nullable=False, default="semanal")
+    cumpleanios = Column(Boolean, nullable=False, default=False)
+
+
+class CodigoCuponPromocion(BaseFidelizacion):
+    __tablename__ = "codigos_cupon_promocion"
+    __table_args__ = {"mysql_engine": "InnoDB"}
+
+    cupon_id = Column(Integer, ForeignKey(Cupon.id), primary_key=True, autoincrement=False)
+    codigo = Column(String(17), nullable=False, unique=True)
+    nombre = Column(String(100))
+    descripcion = Column(String(255))
+    costo_puntos = Column(Integer)
+    canjeado_en = Column(DateTime)
     canjeado_por_id = Column(Integer, ForeignKey(Usuario.id))
