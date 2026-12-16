@@ -1,0 +1,111 @@
+/* Estilos del panel. Sin dependencias ni cambios de lógica de negocio. */
+.admin-marco {
+  --borde: #dce6e1;
+  --verde: #16664d;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100svh;
+  height: 100svh;
+  background: #f3f6f5;
+  color: #233a36;
+}
+.admin-lateral { background: #153a32; color: #e6f3ec; display: flex; flex-direction: column; padding: 20px 12px; overflow-y: auto; gap: 22px; }
+.admin-marca { background: transparent; border: 0; display: flex; align-items: center; gap: 12px; color: inherit; text-align: left; padding: 8px; }
+.admin-marca img { width: 48px; height: 48px; object-fit: contain; background: white; border-radius: 12px; padding: 4px; }
+.admin-marca strong, .admin-marca small { display: block; }
+.admin-marca strong { font-size: 22px; letter-spacing: -.6px; }
+.admin-marca small { font-size: 12px; color: #b8d6ca; }
+.admin-menu { display: flex; flex-direction: column; gap: 5px; }
+.admin-menu button { color: #d6e9df; border: 0; background: transparent; padding: 12px; border-radius: 9px; cursor: pointer; display: flex; gap: 12px; align-items: center; text-align: left; font-weight: 550; min-height: 44px; }
+.admin-menu button span { width: 24px; flex: 0 0 24px; font-size: 18px; text-align: center; }
+.admin-menu button:hover { background: #244d42; }
+.admin-menu button.admin-menu-activo { background: #d9eee1; color: #164332; font-weight: 750; }
+.admin-menu-movil { display: none; }
+.admin-derecha { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.admin-topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 28px; background: #fff; border-bottom: 1px solid var(--borde); flex: 0 0 auto; }
+.admin-topbar h1 { font-size: clamp(19px, 2vw, 25px); margin: 0; font-weight: 700; letter-spacing: -.035em; line-height: 1.2; }
+.admin-sesion { display: flex; align-items: center; gap: 12px; color: #50665f; font-size: 14px; }
+.admin-sesion button { border: 1px solid #dce6e1; background: #fff; color: #813431; border-radius: 9px; padding: 9px 13px; white-space: nowrap; }
+.admin-contenido { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: auto; padding: clamp(16px,3vw,32px); }
+.admin-contenido > * { min-width: 0; }
+.admin-marco h2 { font-size: 22px; letter-spacing: -.02em; }
+.admin-marco h3 { font-size: 17px; line-height: 1.4; margin-block: 0 12px; }
+.admin-marco label { color: #344b44; }
+.admin-marco :is(input, select, textarea):not([type=checkbox]):not([type=radio]) { background: #fff; color: #203b31; border: 1px solid #c8d8d0; border-radius: 7px; max-width: 100%; font-size: 14px; min-height: 40px; }
+.admin-marco input[type=checkbox] { accent-color: var(--verde); }
+.admin-contenido button:not([style]):not(.admin-accesos button) { background: #fff; border: 1px solid #bdd2c6; color: #16583f; border-radius: 7px; padding: 8px 12px; font-weight: 650; cursor: pointer; }
+.admin-contenido .consumo-tarjeta button:not([style]), .admin-contenido .panel-cupones button:not([style]), .admin-contenido .cumple-cliente button:not([style]), .admin-contenido .pestanas-cupones button[aria-pressed=true] { background: #16664d; color: white; border-color: #16664d; }
+.admin-marco button:disabled { opacity: .55; cursor: not-allowed; }
+.admin-marco button:focus-visible, .admin-marco :is(input, select, textarea):focus-visible, .admin-login :is(input,button):focus-visible { outline: 3px solid #2c9572; outline-offset: 3px; }
+.admin-marco table { text-align: left; }
+.admin-marco td, .admin-marco th { overflow-wrap: anywhere; }
+.admin-marco .admin-superficie, .admin-inicio-cabecera, .admin-accesos button { background: white; border: 1px solid var(--borde); border-radius: 14px; box-shadow: 0 4px 16px #153a3208; }
+.admin-cuentas { width: min(100%, 790px); margin: 0 auto; padding: clamp(18px, 3vw, 32px); }
+.admin-cuentas > p { margin: 8px 0 20px; line-height: 1.6; }
+.admin-cuentas-form { display: grid; gap: 16px; }
+.admin-cuentas-form label { font-weight: 600; }
+.admin-cuentas > hr { border: 0; border-top: 1px solid var(--borde); }
+.admin-cuentas .cumple-cliente { padding: 18px; border-radius: 12px; background: #f7faf8; }
+.admin-cuentas .cumple-cliente p { margin: 10px 0; }
+.admin-cuentas > div:last-child > div { flex-wrap: wrap; overflow-wrap: anywhere; }
+.admin-promociones { display: grid; gap: 16px; min-width: 0; }
+.admin-promociones-grid { display: grid; gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.admin-promociones-grid > div, .admin-promociones > header, .admin-promociones > .panel-cupones { border: 1px solid var(--borde); min-width: 0; }
+.admin-promociones .pestanas-cupones { margin-top: 14px; }
+.admin-promociones .panel-cupones label { justify-content: space-between; }
+.admin-promociones .panel-cupones h3 { margin-bottom: 16px; }
+.admin-nivel { display: inline-block; font-weight: 750; font-size: 12px; line-height: 1.3; border-radius: 99px; padding: 6px 10px; white-space: nowrap; background: #edf0ef; color: #43554e; }
+.admin-nivel-basico { background: #e0f3e8; color: #205c41; }
+.admin-nivel-bronce { background: #f5e1d6; color: #753b25; }
+.admin-nivel-plata { background: #e0e8f0; color: #344f66; }
+.admin-nivel-oro { background: #f9e8b6; color: #684700; }
+.admin-nivel-diamante { background: #e7e4fe; color: #3e3888; }
+.admin-inicio { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+.admin-inicio-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: clamp(20px,3vw,36px); }
+.admin-inicio-cabecera h2 { font-size: clamp(24px,3vw,34px); margin-bottom: 10px; line-height: 1.15; }
+.admin-inicio-cabecera p { color: #526b61; }
+.admin-inicio-cabecera img { width: min(22%,120px); height: auto; object-fit: contain; }
+.admin-accesos { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.admin-accesos button { text-align: left; padding: 22px; cursor: pointer; color: #173e32; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 145px; }
+.admin-accesos button:hover { border-color: #489d79; }
+.admin-accesos strong { font-size: 19px; }
+.admin-accesos button > span { color: #526b61; }
+.admin-accesos .admin-acceso-accion { color: #16664d; font-weight: 700; margin-top: auto; }
+.admin-login { min-height: 100svh; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 85% 5%, #ccead9, transparent 55%), #f2f7f4; }
+.admin-login-tarjeta { width: min(100%,420px); padding: clamp(24px,5vw,38px); background: white; border: 1px solid #dae7df; border-radius: 20px; box-shadow: 0 20px 60px #21493816; }
+.admin-login-tarjeta img { display: block; width: 145px; height: auto; margin: 0 auto 20px; }
+.admin-login-tarjeta h1 { text-align: center; font-size: 25px; margin: 0 0 26px; letter-spacing: -.4px; }
+.admin-login-tarjeta form, .admin-login-tarjeta label { display: grid; gap: 8px; }
+.admin-login-tarjeta form { gap: 16px; }
+.admin-login-tarjeta label { font-weight: 600; }
+.admin-login-tarjeta input { width: 100%; padding: 12px; border: 1px solid #c8d8d0; border-radius: 8px; }
+.admin-login-tarjeta button { background: #16664d; color: white; border: 0; border-radius: 9px; padding: 13px; font-weight: 700; cursor: pointer; }
+.admin-error { color: #892e29; background: #fff0ed; padding: 12px; border-radius: 8px; }
+@media (max-width: 1050px) {
+  .admin-marco { grid-template-columns: 215px minmax(0,1fr); }
+  .admin-promociones-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 760px) {
+  .admin-marco { display: block; height: auto; min-height: 100svh; }
+  .admin-lateral { flex-direction: row; align-items: center; gap: 12px; padding: 12px 16px; overflow: visible; flex-wrap: wrap; }
+  .admin-marca { flex: 1; padding: 0; }
+  .admin-menu { display: none; }
+  .admin-menu-movil { display: grid; color: #d6e9df !important; gap: 4px; font-size: 12px; flex: 1; min-width: 130px; }
+  .admin-menu-movil select { width: 100%; padding: 8px; }
+  .admin-topbar { padding: 15px 16px; }
+  .admin-sesion > span { display: none; }
+  .admin-contenido { padding: 14px; overflow-y: visible; }
+  .admin-accesos { grid-template-columns: 1fr; }
+}
+.admin-filtro { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.admin-ficha-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.admin-pos-pestanas { flex-wrap: wrap; }
+.admin-pos-pestanas button { min-width: 100px; }
+@media (max-width: 480px) {
+  .admin-topbar { gap: 8px; }
+  .admin-topbar h1 { font-size: 18px; }
+  .admin-sesion button { font-size: 12px; padding: 8px; }
+  .admin-contenido .admin-filtro > input { width: 100% !important; }
+  .admin-contenido .consumo-tarjeta { padding: 14px; }
+  .admin-contenido .consumo-tarjeta fieldset { grid-template-columns: minmax(0,1fr); }
+}

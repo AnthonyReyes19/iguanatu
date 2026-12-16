@@ -1,5 +1,7 @@
 import { Fragment, useState, useEffect } from 'react'
 import axios from 'axios'
+import { MarcoAdmin, InicioAdmin, NivelCliente } from './InterfazAdmin'
+import './InterfazAdmin.css'
 import ConsumoPeriodo from './ConsumoPeriodo'
 import { CampanaCumpleanios, FrecuenciasPromociones, ValidarCupones } from './CampanaCupones'
 import { CorregirCumpleanios, CumpleEnMostrador } from './CumpleaniosCliente'
@@ -553,32 +555,28 @@ useEffect(() => {
   }
 
   const toggleMenu = (moduloElegido) => {
-    if (menuActivo === moduloElegido) {
-      setMenuActivo('inicio')
-    } else {
-      setMenuActivo(moduloElegido)
-      setFiltroTabla('')
-      setPaginaActual(1)
-    }
+    setMenuActivo(moduloElegido)
+    setFiltroTabla('')
+    setPaginaActual(1)
   }
-  
+
   // ==========================================
   // RENDERIZADO DEL LOGIN
   // ==========================================
   if (!token) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', backgroundColor: '#f4f6f9' }}>
-        <div style={{ background: 'white', padding: '40px', borderRadius: '10px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', width: '350px', textAlign: 'center' }}>
-          <h1 style={{ color: '#28a745', marginBottom: '10px' }}>🦎 IguanaTu</h1>
-          <h3 style={{ color: '#333', marginBottom: '30px' }}>Portal Administrativo</h3>
-          <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-            <input type="text" placeholder="Usuario" value={username} onChange={(e) => setUsername(e.target.value)} required style={{ padding: '12px', border: '1px solid #ccc', borderRadius: '5px' }} />
-            <input type="password" placeholder="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} required style={{ padding: '12px', border: '1px solid #ccc', borderRadius: '5px' }} />
-            <button type="submit" style={{ padding: '12px', background: '#343a40', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontWeight: 'bold', fontSize: '16px' }}>Ingresar al Sistema</button>
+      <main className="admin-login">
+        <section className="admin-login-tarjeta">
+          <img src="/logoiguanatu.png" alt="IguanaTu" />
+          <h1>Portal administrativo</h1>
+          <form onSubmit={handleLogin}>
+            <label>Usuario<input type="text" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required /></label>
+            <label>Contraseña<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>
+            {error && <p className="admin-error" role="alert">{error}</p>}
+            <button type="submit">Ingresar al sistema</button>
           </form>
-          {error && <p style={{ color: 'red', marginTop: '15px' }}>{error}</p>}
-        </div>
-      </div>
+        </section>
+      </main>
     )
   }
 
@@ -586,118 +584,17 @@ useEffect(() => {
   // RENDERIZADO DEL DASHBOARD PRINCIPAL
   // ==========================================
   return (
-    <div style={{ display: 'flex', height: '100vh', backgroundColor: '#f4f6f9', fontFamily: 'system-ui, -apple-system, sans-serif' }}>
-      
-      {/* 1. BARRA LATERAL (SIDEBAR) */}
-      <div style={{ width: '260px', backgroundColor: '#343a40', color: '#c2c7d0', display: 'flex', flexDirection: 'column', transition: '0.3s' }}>
-        
-        {/* LOGO SUPERIOR (Clickeable para ir al inicio) */}
-        <div 
-          onClick={() => setMenuActivo('inicio')}
-          style={{ padding: '20px', textAlign: 'center', borderBottom: '1px solid #4f5962', backgroundColor: '#212529', cursor: 'pointer', transition: '0.2s' }}
-          onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
-          onMouseOut={(e) => e.currentTarget.style.backgroundColor = '#212529'}
-        >
-          <h2 style={{ color: 'white', margin: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
-            <span>🦎</span> IguanaTu
-          </h2>
-          <span style={{ fontSize: '12px', color: '#adb5bd' }}>Sistema de Fidelización</span>
-        </div>
-
-        {/* Menú de Navegación */}
-        <nav style={{ flex: 1, padding: '20px 10px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-          
-          <div style={{ fontSize: '12px', textTransform: 'uppercase', color: '#6c757d', paddingLeft: '10px', marginBottom: '5px', marginTop: '15px', fontWeight: 'bold' }}>Módulos del Sistema</div>
-
-          <button onClick={() => toggleMenu('pos') } style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', background: menuActivo === 'pos' ? '#007bff' : 'transparent', color: menuActivo === 'pos' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px', transition: '0.2s' }}>
-            🛒 Punto de Venta (POS)
-          </button>
-          
-          <button onClick={() => toggleMenu('consumo-periodo')} style={{ padding: '12px 15px', background: menuActivo === 'consumo-periodo' ? '#007bff' : 'transparent', color: menuActivo === 'consumo-periodo' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px' }}>
-            Consumo por período
-          </button>
-
-          <button onClick={() => toggleMenu('historial')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', background: menuActivo === 'historial' ? '#007bff' : 'transparent', color: menuActivo === 'historial' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px', transition: '0.2s' }}>
-            📋 Historial de Ventas
-          </button>
-
-          <button onClick={() => toggleMenu('clientes')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', background: menuActivo === 'clientes' ? '#007bff' : 'transparent', color: menuActivo === 'clientes' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px', transition: '0.2s' }}>
-            👥 Directorio Clientes
-          </button>
-          
-          <button onClick={() => toggleMenu('fidelizacion')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', background: menuActivo === 'fidelizacion' ? '#007bff' : 'transparent', color: menuActivo === 'fidelizacion' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px' }}>
-            🎁 Promociones y Canjes
-          </button>
-
-          <button onClick={() => toggleMenu('cuentas')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', background: menuActivo === 'cuentas' ? '#007bff' : 'transparent', color: menuActivo === 'cuentas' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px' }}>
-            🔐 Cuentas PWA
-          </button>
-
-          <button onClick={() => toggleMenu('ia')} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '12px 15px', background: menuActivo === 'ia' ? '#6f42c1' : 'transparent', color: menuActivo === 'ia' ? 'white' : '#c2c7d0', border: 'none', borderRadius: '5px', cursor: 'pointer', textAlign: 'left', fontSize: '15px', transition: '0.2s' }}>
-            🧠 IA Predictiva
-          </button>
-        </nav>
-      </div>
-
-      {/* 2. ÁREA DERECHA (TOPBAR + CONTENIDO) */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        
-        {/* Barra Superior (Topbar) */}
-        <div style={{ height: '60px', backgroundColor: 'white', borderBottom: '1px solid #dee2e6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 30px', boxShadow: '0 2px 4px rgba(0,0,0,0.04)' }}>
-          <div style={{ fontWeight: 'bold', color: '#495057', fontSize: '18px' }}>
-            {menuActivo === 'inicio' && 'Panel Principal'}
-            {menuActivo === 'pos' && 'Módulo de Facturación y Puntos'}
-            {menuActivo === 'historial' && 'Historial de Ventas'}
-            {menuActivo === 'consumo-periodo' && 'Consumo por período'}
-            {menuActivo === 'fidelizacion' && 'Promociones y Canjes'}
-            {menuActivo === 'clientes' && 'Gestión de Clientes'}
-            {menuActivo === 'ia' && 'Centro de Inteligencia Artificial'}
-            {menuActivo === 'cuentas' && 'Cuentas PWA y Correos'}
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-            <span style={{ color: '#6c757d' }}>👤 Administrador Activo</span>
-            <button onClick={() => setToken(null)} style={{ padding: '8px 15px', background: '#dc3545', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontSize: '14px' }}>
-              Cerrar Sesión
-            </button>
-          </div>
-        </div>
-
-        {/* 3. CONTENIDO DINÁMICO (Main Content) */}
-        <div style={{ flex: 1, padding: '30px', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-          
-          {/* =========================================================
-              VISTA 0: INICIO (LOGO Y BIENVENIDA) 
-              ========================================================= */}
+    <MarcoAdmin activo={menuActivo} navegar={toggleMenu} cerrar={() => setToken(null)}>
           {menuActivo === 'consumo-periodo' && (
             <ConsumoPeriodo token={token} apiUrl="http://127.0.0.1:8000" alConfirmar={() => setRefreshCount((anterior) => anterior + 1)} />
           )}
-          {menuActivo === 'inicio' && (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center', opacity: '0', animation: 'fadeIn 0.5s forwards' }}>
-              <style>{`@keyframes fadeIn { to { opacity: 1; } }`}</style>
-              
-              {/* AQUÍ ESTÁ EL LOGO: Cuando tengas la imagen real, reemplaza el <div del emoji> por:
-                  <img src="/ruta-de-tu-logo.png" alt="Logo IguanaTu" style={{ width: '200px', marginBottom: '20px' }} />
-              */}
-              <img src="/logoiguanatu.png" alt="Logo IguanaTu" style={{ width: '220px', marginBottom: '15px', filter: 'drop-shadow(0px 10px 10px rgba(0,0,0,0.1))' }} />
-              
-              <h1 style={{ color: '#343a40', fontSize: '40px', margin: '0', letterSpacing: '-1px' }}>IguanaTu</h1>
-              <h2 style={{ color: '#28a745', fontWeight: '300', marginTop: '10px' }}>Sistema de Fidelización Inteligente</h2>
-              
-              <p style={{ color: '#6c757d', maxWidth: '500px', fontSize: '16px', lineHeight: '1.5', marginTop: '20px' }}>
-                Bienvenido al panel de administración. Utiliza el menú lateral para gestionar los puntos de venta, 
-                revisar el directorio de clientes, o consultar el análisis predictivo de la Inteligencia Artificial.
-              </p>
-            </div>
-          )}
+          {menuActivo === 'inicio' && <InicioAdmin navegar={toggleMenu} />}
 
-          {/* =========================================================
-              VISTA 1: PUNTO DE VENTA 
-              ========================================================= */}
           {menuActivo === 'pos' && (
-            <div style={{ background: 'white', padding: '25px', borderRadius: '10px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', animation: 'fadeIn 0.3s forwards', maxWidth: '600px', margin: '0 auto', width: '100%' }}>
+            <div style={{ background: 'white', padding: '25px', borderRadius: '10px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', maxWidth: '760px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
               
               {/* === ESTO VA PRIMERO: LOS BOTONES DE PESTAÑAS ARRIBA === */}
-              <div style={{ display: 'flex', borderBottom: '2px solid #e9ecef', marginBottom: '25px' }}>
+              <div className="admin-pos-pestanas" style={{ display: 'flex', borderBottom: '2px solid #e9ecef', marginBottom: '25px' }}>
                 <button 
                   onClick={() => setPosTabActiva('consumo')} 
                   style={{ flex: 1, padding: '15px', background: posTabActiva === 'consumo' ? 'transparent' : '#f8f9fa', color: posTabActiva === 'consumo' ? '#007bff' : '#6c757d', border: 'none', borderBottom: posTabActiva === 'consumo' ? '3px solid #007bff' : '3px solid transparent', cursor: 'pointer', fontWeight: 'bold', fontSize: '15px', transition: '0.2s' }}>
@@ -824,12 +721,12 @@ useEffect(() => {
           )}
 
           {menuActivo === 'cuentas' && (
-            <section style={{ padding: '24px', borderRadius: '10px', background: 'white', maxWidth: '770px', width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
-              <h2>🔐 Cuentas PWA y correos</h2>
+            <section className="admin-cuentas admin-superficie">
+              <h2>Cuentas PWA y correos</h2>
               <p style={{ color: '#65717d', lineHeight: 1.6 }}>
                 La cédula y, tras verificarlo, el correo pueden utilizarse para ingresar. Para cambios de correo sin acceso al anterior se requiere comprobación presencial y contraseña administrativa. Nunca se reenvían contraseñas existentes.
               </p>
-              <form onSubmit={gestionarCuenta} style={{ display: 'grid', gap: '14px' }}>
+              <form className="admin-cuentas-form" onSubmit={gestionarCuenta}>
                 <label>Operación
                   <select value={modoCuenta} onChange={e => setModoCuenta(e.target.value)} style={{ display: 'block', width: '100%', padding: 12, marginTop: 5 }}>
                     <option value="crear">Enviar / reenviar invitación (cuentas pendientes)</option>
@@ -873,7 +770,7 @@ useEffect(() => {
               </form>
               <CorregirCumpleanios token={token} apiUrl="http://127.0.0.1:8000" />
               <hr style={{ margin: '25px 0' }}/>
-              <h3>🗄️ Clientes archivados</h3>
+              <h3>Clientes archivados</h3>
               <p style={{ color: '#65717d' }}>Archivar evita nuevos movimientos y bloquea la PWA; conserva el historial por auditoría.</p>
               <button type="button" onClick={cargarArchivados} disabled={cargandoArchivados}>
                 {cargandoArchivados ? 'Consultando...' : 'Ver clientes archivados'}
@@ -891,7 +788,7 @@ useEffect(() => {
               MEJORA 04: PROMOCIONES Y CANJES
               ========================================================= */}
           {menuActivo === 'fidelizacion' && (
-            <section style={{ display: 'grid', gap: '20px' }}>
+            <section className="admin-promociones">
               <header style={{ background: 'white', padding: '22px', borderRadius: '10px' }}>
                 <h2 style={{ margin: '0 0 8px', color: '#343a40' }}>🎁 Promociones y Canjes</h2>
                 <nav className="pestanas-cupones" aria-label="Promociones y Canjes">
@@ -909,7 +806,7 @@ useEffect(() => {
               {pestanaCupones === 'promociones' && <>
                 <FrecuenciasPromociones token={token} apiUrl="http://127.0.0.1:8000"
                   promociones={promociones} revision={actualizarFidelizacion} />
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
+              <div className="admin-promociones-grid">
                 <div style={{ background: 'white', padding: '22px', borderRadius: '10px' }}>
                   <h3 style={{ marginTop: 0 }}>Crear promoción</h3>
                   <form onSubmit={registrarPromocion} style={{ display: 'grid', gap: '12px' }}>
@@ -951,7 +848,7 @@ useEffect(() => {
                 <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '620px' }}>
                   <thead><tr style={{ textAlign: 'left', background: '#f8f9fa' }}><th style={{ padding: '10px' }}>Nombre</th><th>Descripción</th><th>Costo</th><th>Nivel mínimo</th><th>Estado</th><th>Acción</th></tr></thead>
                   <tbody>{promociones.map(p => <tr key={p.id} style={{ borderBottom: '1px solid #e9ecef' }}>
-                    <td style={{ padding: '10px' }}>{p.nombre}</td><td>{p.descripcion}</td><td>{p.costo_puntos} pts</td><td>{p.nivel_minimo === 'Basico' ? 'Básico' : p.nivel_minimo}</td>
+                    <td style={{ padding: '10px' }}>{p.nombre}</td><td>{p.descripcion}</td><td>{p.costo_puntos} pts</td><td><NivelCliente valor={p.nivel_minimo} /></td>
                     <td>{p.activa ? 'Activa' : 'Inactiva'}</td><td><button type="button" onClick={() => cambiarPromocion(p)}>{p.activa ? 'Desactivar' : 'Activar'}</button></td>
                   </tr>)}</tbody>
                 </table>
@@ -1052,11 +949,11 @@ useEffect(() => {
               VISTAS 2 Y 3: TABLAS DE DATOS (Clientes y AI) 
               ========================================================= */}
           {(menuActivo === 'clientes' || menuActivo === 'ia') && (
-            <div style={{ background: 'white', padding: '25px', borderRadius: '10px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)', animation: 'fadeIn 0.3s forwards' }}>
+            <div style={{ background: 'white', padding: '25px', borderRadius: '10px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}>
               
               {/* CABECERA CON BUSCADOR */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                <input type="text" placeholder="🔍 Buscar por cédula o nombre..." value={filtroTabla} onChange={(e) => { setFiltroTabla(e.target.value); setPaginaActual(1); }} style={{ width: '300px', padding: '10px 15px', borderRadius: '20px', border: '1px solid #ced4da', outline: 'none' }} />
+              <div className="admin-filtro">
+                <input aria-label="Buscar por cédula o nombre" type="text" placeholder="Buscar por cédula o nombre..." value={filtroTabla} onChange={(e) => { setFiltroTabla(e.target.value); setPaginaActual(1); }} style={{ width: '300px', padding: '10px 15px', borderRadius: '20px', border: '1px solid #ced4da', outline: 'none' }} />
                 <span style={{ background: '#e9ecef', padding: '5px 15px', borderRadius: '15px', fontSize: '13px', fontWeight: 'bold', color: '#495057' }}>Total registros: {datosFiltrados.length}</span>
               </div>
 
@@ -1095,7 +992,7 @@ useEffect(() => {
                   </thead>
                   <tbody>
                     {registrosMostrados.length === 0 ? (
-                      <tr><td colSpan="6" style={{ padding: '20px', textAlign: 'center', color: '#6c757d' }}>No se encontraron registros.</td></tr>
+                      <tr><td colSpan={menuActivo === 'clientes' ? 5 : 7} style={{ padding: '20px', textAlign: 'center', color: '#6c757d' }}>No se encontraron registros.</td></tr>
                     ) : (
                       registrosMostrados.map((fila, index) => {
                         const estilo = menuActivo === 'ia' ? obtenerEstiloRiesgo(fila.nivel_riesgo) : null;
@@ -1105,7 +1002,7 @@ useEffect(() => {
                             <td style={{ padding: '15px 10px', fontWeight: '600', color: '#333' }}>{fila.nombres} {fila.apellidos || ''}</td>
                             {menuActivo === 'clientes' ? (
                               <>
-                                <td style={{ padding: '10px 8px' }}><strong>{fila.nivel_fidelizacion === 'Basico' ? 'Básico' : fila.nivel_fidelizacion}</strong></td>
+                                <td style={{ padding: '10px 8px' }}><NivelCliente valor={fila.nivel_fidelizacion} /></td>
                                 <td style={{ padding: '15px 10px', fontWeight: 'bold', color: '#28a745', textAlign: 'right', fontSize: '16px' }}>{fila.puntos_acumulados}</td>
                                 <td><button type="button" onClick={() => setClienteFichaId(clienteFichaId === fila.id ? null : fila.id)}>{clienteFichaId === fila.id ? 'Cerrar ficha' : 'Ver ficha'}</button>{' '}<button type="button" onClick={() => archivarCliente(fila)} title="Archivar conservando el historial" style={{ color: '#852d2d' }}>Archivar</button></td>
                               </>
@@ -1115,7 +1012,7 @@ useEffect(() => {
                                 <td style={{ padding: '15px 10px' }}>${fila.gasto_promedio}</td>
                                 <td style={{ padding: '15px 10px', fontWeight: 'bold' }}>{fila.probabilidad_abandono}%</td>
                                 <td style={{ padding: '15px 10px', textAlign: 'center' }}><span style={{ background: estilo.bg, color: estilo.color, padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', display: 'inline-block' }}>{estilo.emoji} Riesgo {fila.nivel_riesgo}</span></td>
-                                <td style={{ padding: '10px',maxWidth:320 }}><strong>{fila.accion_sugerida}</strong><small style={{display:'block',color:'#667085',marginTop:4}}>{fila.explicacion_rfm}</small><button type="button" style={{marginTop:8,color:'#126347',cursor:'pointer',border:'1px solid #b3d9c6',background:'#eef9f2',padding:7,borderRadius:6}} onClick={() => { setCedulaCanje(fila.cedula); setConsultaCanje(null); setPromocionCanjeId(''); setMenuActivo('fidelizacion') }}>Consultar promociones para este cliente</button></td>
+                                <td style={{ padding: '10px',maxWidth:320 }}><strong>{fila.accion_sugerida}</strong><small style={{display:'block',color:'#667085',marginTop:4}}>{fila.explicacion_rfm}</small><button type="button" style={{marginTop:8,color:'#126347',cursor:'pointer',border:'1px solid #b3d9c6',background:'#eef9f2',padding:7,borderRadius:6}} onClick={() => { setCedulaCanje(fila.cedula); setConsultaCanje(null); setPromocionCanjeId(''); setPestanaCupones('promociones'); setMenuActivo('fidelizacion') }}>Consultar promociones para este cliente</button></td>
                               </>
                             )}
                           </tr>
@@ -1130,9 +1027,13 @@ useEffect(() => {
                 <section style={{background:'#f2f8f5',border:'1px solid #cee6d7',borderRadius:8,padding:16,marginTop:14}}>
                   {(() => { const c = clientes.find(x => x.id === clienteFichaId); return <>
                     <h3 style={{marginTop:0}}>Ficha: {c.nombres} {c.apellidos}</h3>
-                    <p>Cédula: {c.cedula} · Teléfono: {c.telefono} · Correo: {c.correo || 'Sin correo'}</p>
-                    <p>Nivel: {c.nivel_fidelizacion} · Puntos ganados: {c.puntos_historicos} · Saldo para canjear: {c.puntos_acumulados}</p>
-                    <p style={{marginBottom:0}}>Correo verificado: {c.correo_verificado ? 'Sí' : 'No'}</p>
+                    <p>Cédula: {c.cedula} · Teléfono: {c.telefono || 'No registrado'} · Correo: {c.correo || 'Sin correo'}</p>
+                    <p><NivelCliente valor={c.nivel_fidelizacion} /> · Puntos ganados: {c.puntos_historicos} · Saldo para canjear: {c.puntos_acumulados}</p>
+                    <p>Correo verificado: {c.correo_verificado ? 'Sí' : 'No'}</p>
+                    <div className="admin-ficha-acciones">
+                      <button type="button" onClick={() => { setCuentaCedula(c.cedula); setCuentaCorreo(''); setPasswordAdminCorreo(''); setIdentidadConfirmada(false); setMensajeCuenta(''); setModoCuenta('crear'); toggleMenu('cuentas') }}>Gestionar cuenta PWA</button>
+                      <button type="button" onClick={() => { setCedulaCanje(c.cedula); setConsultaCanje(null); setPromocionCanjeId(''); setPestanaCupones('promociones'); setMensajeFidelizacion(''); toggleMenu('fidelizacion') }}>Consultar promociones</button>
+                    </div>
                   </> })()}
                 </section>
               )}
@@ -1148,9 +1049,7 @@ useEffect(() => {
             </div>
           )}
 
-        </div>
-      </div>
-    </div>
+    </MarcoAdmin>
   )
 }
 

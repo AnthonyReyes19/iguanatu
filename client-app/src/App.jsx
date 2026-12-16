@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import './App.css'
+import './InterfazCliente.css'
+import TarjetaNivel from './TarjetaNivel'
+import { etiquetaMovimiento } from './niveles.js'
 import { MiConsumo, MiCumple } from './ConsumoYBeneficios'
 import { CuponesNormales, PromocionesCliente } from './PromocionesCliente'
 
@@ -169,7 +172,7 @@ function App() {
       setPassword('')
     } catch (err) {
       setError(err?.response?.status === 401
-        ? 'Cédula/correo o contraseña incorrecta, o sesión expirada.'
+        ? 'Cédula, usuario, correo o contraseña incorrectos, o sesión expirada.'
         : obtenerMensaje(err, 'No fue posible iniciar sesión. Comprueba que tu cuenta de cliente esté habilitada.'))
     } finally {
       setIngresando(false)
@@ -345,7 +348,7 @@ const confirmarActivacion = async (e) => {
       <h1>¿Olvidaste tu contraseña?</h1>
       <p>Ingresa tu cédula o correo verificado. Si existe una cuenta activa, enviaremos un enlace. Pedirlo no cambia tu contraseña.</p>
       <form onSubmit={solicitarRecuperacion}>
-        <label>Cédula o correo<input type="text" autoComplete="username" maxLength={254} required value={cedulaRecuperacion} onChange={e => setCedulaRecuperacion(e.target.value)}/></label>
+        <label>Cédula, usuario o correo<input type="text" autoComplete="username" maxLength={254} required value={cedulaRecuperacion} onChange={e => setCedulaRecuperacion(e.target.value)}/></label>
         <button className="boton-primario" type="submit">Solicitar enlace</button>
       </form>
       {mensajeRecuperacion && <p role="status">{mensajeRecuperacion}</p>}
@@ -358,7 +361,7 @@ const confirmarActivacion = async (e) => {
       <h1>Activa tu cuenta IguanaTu</h1>
       <p className="texto-secundario">{CLAVE_AYUDA}</p>
       <form onSubmit={confirmarActivacion}>
-        <label htmlFor="nombre-usuario-activar">Nombre de usuario</label><input id="nombre-usuario-activar" type="text" minLength={3} maxLength={30} autoComplete="username" placeholder="Ejemplo: anthony123" required value={nombreUsuarioActivacion} onChange={e => setNombreUsuarioActivacion(e.target.value)} />
+        <label htmlFor="nombre-usuario-activar">Nombre de usuario</label><input id="nombre-usuario-activar" type="text" minLength={3} maxLength={30} autoComplete="username" placeholder="Ejemplo: mi.usuario" required value={nombreUsuarioActivacion} onChange={e => setNombreUsuarioActivacion(e.target.value)} />
         <label htmlFor="clave-activar">Contraseña nueva</label>
         <input id="clave-activar" type="password" minLength={8} maxLength={CLAVE_MAX} autoComplete="new-password" required value={claveActivacion} onChange={e => setClaveActivacion(e.target.value)} />
         <label htmlFor="clave-confirmar">Confirmar contraseña</label>
@@ -376,10 +379,10 @@ const confirmarActivacion = async (e) => {
         <div className="marca-acceso"><img className="logo-restaurante" src="/logoiguanatu.png" alt="IguanaTu" /></div>
         <p className="submarca">BENEFICIOS PARA CLIENTES</p>
         <h1>¡Qué gusto verte!</h1>
-        <p className="texto-secundario">Ingresa para consultar tus puntos, tus compras y tus recompensas.</p>
+        <p className="texto-secundario">Ingresa para consultar tus puntos y recompensas.</p>
         <form onSubmit={iniciarSesion}>
-          <label htmlFor="cedula">Cédula,nombre de usuario o correo verificado</label>
-          <input id="cedula" type="text" autoComplete="username" maxLength={254} placeholder="10 dígitos o tu correo" value={cedula} onChange={e => setCedula(e.target.value)} required />
+          <label htmlFor="cedula">Cédula, nombre de usuario o correo verificado</label>
+          <input id="cedula" type="text" autoComplete="username" maxLength={254} placeholder="Cédula, usuario o correo" value={cedula} onChange={e => setCedula(e.target.value)} required />
           <label htmlFor="contrasena">Contraseña</label>
           <input id="contrasena" type="password" autoComplete="current-password" placeholder="Tu contraseña" value={password} onChange={e => setPassword(e.target.value)} required />
           {error && <p className="mensaje-error" role="alert">{error}</p>}
@@ -397,8 +400,7 @@ const confirmarActivacion = async (e) => {
 
   const navegacion = [
     ['inicio', '🏠', 'Inicio'],
-    ['consumo', '🗓️', 'Consumo'],
-    ['compras', '🧾', 'Historial'],
+    ['puntos', '✦', 'Puntos'],
     ['promociones', '🎁', 'Promociones'],
     ['cupones', '🎟️', 'Cupones'],
     ['cuenta', '🔒', 'Mi cuenta'],
@@ -416,17 +418,13 @@ const confirmarActivacion = async (e) => {
           <button className="boton-refrescar" onClick={() => { actualizar(); setActualizacionFidelizacion((n) => n + 1) }} disabled={cargando} aria-label="Actualizar información">{cargando ? 'Actualizando...' : '↻ Actualizar'}</button>
         </div>
         {error && <p className="mensaje-error" role="alert">{error}</p>}
-        <section className="tarjeta-saldo" aria-label="Saldo de puntos">
-          <div><p className="saldo-etiqueta">PUNTOS DISPONIBLES</p><div className="saldo-valor">{perfil?.puntos_acumulados ?? '—'} <span>pts</span></div><p className="saldo-subtitulo">Nivel: {perfil?.nivel_fidelizacion === 'Basico' ? 'Básico' : (perfil?.nivel_fidelizacion || 'Básico')} · {perfil?.puntos_historicos ?? 0} puntos ganados históricamente</p></div>
-          <div className="saldo-ilustracion" aria-hidden="true">★</div>
-        </section>
+        <TarjetaNivel perfil={perfil} />
         <nav className="pestanas" aria-label="Secciones de mi cuenta">
           {navegacion.map(([id, emoji, etiqueta]) => (
             <button key={id} type="button" className={seccion === id ? 'pestana activa' : 'pestana'} onClick={() => setSeccion(id)} aria-current={seccion === id ? 'page' : undefined}><span aria-hidden="true">{emoji}</span> {etiqueta}</button>
           ))}
         </nav>
 
-        {seccion === 'consumo' && <MiConsumo api={API} token={token} actualizacion={actualizacionFidelizacion} />}
         {seccion === 'cuenta' && <MiCumple api={API} token={token} actualizacion={actualizacionFidelizacion} perfil />}
         {seccion === 'cuenta' && <section className="tarjeta">
           <div className="cabecera-seccion"><h2>Cambiar mi contraseña</h2><span className="chip">Seguridad</span></div>
@@ -453,38 +451,40 @@ const confirmarActivacion = async (e) => {
         {seccion === 'inicio' && <div className="secciones">
           <section className="tarjeta panel-perfil">
             <div className="cabecera-seccion"><h2>Mi perfil</h2><span className="chip">Cuenta cliente</span></div>
-            <div className="datos-perfil"><div><span>Nombre</span><strong>{perfil?.nombres} {perfil?.apellidos}</strong></div><div><span>Cédula</span><strong>{perfil?.cedula}</strong></div></div>
+            <div className="datos-perfil"><div><span>Nombre</span><strong>{perfil?.nombres} {perfil?.apellidos}</strong></div><div><span>Cédula</span><strong>{perfil?.cedula}</strong></div>{perfil?.nombre_usuario && <div><span>Usuario</span><strong>{perfil.nombre_usuario}</strong></div>}</div>
           </section>
           <section className="tarjeta">
             <div className="cabecera-seccion"><h2>Mi actividad</h2><span className="texto-suave">{actualizado ? `Actualizado ${actualizado}` : ''}</span></div>
-            <div className="resumen-grid"><div><strong>{compras.total}</strong><span>Compras registradas</span></div><div><strong>{movimientos.total}</strong><span>Movimientos de puntos</span></div><div><strong>{disponibles}</strong><span>Cupones disponibles</span></div></div>
+            <div className="resumen-grid"><div><strong>{compras.total}</strong><span>Compras registradas en POS</span></div><div><strong>{movimientos.total}</strong><span>Movimientos de puntos</span></div><div><strong>{disponibles}</strong><span>Cupones de promociones disponibles</span></div></div>
           </section>
-          <section className="tarjeta"><div className="cabecera-seccion"><h2>Mis últimos movimientos</h2><button className="enlace" onClick={() => setSeccion('compras')}>Ver historial</button></div>
+          <section className="tarjeta"><div className="cabecera-seccion"><h2>Mis últimos movimientos</h2><button className="enlace" onClick={() => setSeccion('puntos')}>Ver todos</button></div>
             {movimientos.registros.length ? <div className="lista">
-              {movimientos.registros.slice(0, 3).map(m => <div className="fila" key={m.id}><div><strong>{m.tipo === 'canje' ? 'Canje de puntos' : 'Puntos por compra'}</strong><span>{fechaLegible(m.fecha)}</span></div><b className={m.variacion < 0 ? 'negativo' : 'positivo'}>{m.variacion > 0 ? '+' : ''}{m.variacion} pts</b></div>)}
+              {movimientos.registros.slice(0, 3).map(m => <div className="fila" key={m.id}><div><strong>{etiquetaMovimiento(m.tipo)}</strong><span>{fechaLegible(m.fecha)}</span></div><b className={m.variacion < 0 ? 'negativo' : 'positivo'}>{m.variacion > 0 ? '+' : ''}{m.variacion} pts</b></div>)}
             </div> : <EstadoVacio texto="Todavía no tienes movimientos de puntos." />}</section>
         </div>}
 
-        {seccion === 'compras' && <div className="secciones">
-          <section className="tarjeta"><div className="cabecera-seccion"><h2>Mis compras</h2><span className="chip">{compras.total} registradas</span></div>
+        {seccion === 'puntos' && <div className="secciones">
+          <MiConsumo api={API} token={token} actualizacion={actualizacionFidelizacion} />
+          <section className="tarjeta"><div className="cabecera-seccion"><h2>Movimientos de puntos</h2><span className="chip">{movimientos.total} movimientos</span></div>
+            {movimientos.registros.length ? <div className="lista">
+              {movimientos.registros.map(m => <div className="fila" key={m.id}><div><strong>{etiquetaMovimiento(m.tipo)}</strong><span>{fechaLegible(m.fecha)}</span><small>{m.compra_id ? `Compra #${m.compra_id}` : (m.tipo === 'canje' ? `Canje #${m.id} (no es compra)` : (m.tipo === 'acumulacion_periodo' ? `Movimiento del período #${m.id}` : `Movimiento histórico #${m.id} · vínculo pendiente`))}</small></div><b className={m.variacion < 0 ? 'negativo' : 'positivo'}>{m.variacion > 0 ? '+' : ''}{m.variacion} pts</b></div>)}
+            </div> : <EstadoVacio texto="Sin movimientos por ahora." />}
+            <div className="paginacion"><button disabled={cargando || movimientos.pagina <= 1} onClick={() => actualizar(compras.pagina, movimientos.pagina - 1)}>Anterior</button><span>Página {movimientos.pagina} de {movimientos.total_paginas}</span><button disabled={cargando || movimientos.pagina >= movimientos.total_paginas} onClick={() => actualizar(compras.pagina, movimientos.pagina + 1)}>Siguiente</button></div>
+          </section>
+          <details className="tarjeta compras-anteriores"><summary>Compras registradas en el POS ({compras.total})</summary>
+            <p className="ayuda">Consulta histórica del POS. Los reportes del facturador se muestran arriba por período.</p>
             {compras.registros.length ? <div className="lista">
               {compras.registros.map(c => <div className="fila" key={c.id}><div><strong>{c.detalle}</strong><span>{fechaLegible(c.fecha)} · Compra #{c.id}</span><small>{c.puntos_ganados === null ? 'Puntos por compra sin vínculo confirmado' : `+${c.puntos_ganados} puntos registrados`}</small>{Array.isArray(c.items) && c.items.length > 0 && <small style={{ display: 'block', marginTop: 5 }}>Productos: {c.items.map(p => `${p.cantidad} × ${p.nombre} (${DINERO.format(Number(p.subtotal))})`).join(' · ')}</small>}</div><b>{DINERO.format(c.monto_total)}</b></div>)}
             </div> : <EstadoVacio texto="Todavía no se han registrado compras en tu cuenta." />}
             <div className="paginacion"><button disabled={cargando || compras.pagina <= 1} onClick={() => actualizar(compras.pagina - 1, movimientos.pagina)}>Anterior</button><span>Página {compras.pagina} de {compras.total_paginas}</span><button disabled={cargando || compras.pagina >= compras.total_paginas} onClick={() => actualizar(compras.pagina + 1, movimientos.pagina)}>Siguiente</button></div>
-          </section>
-          <section className="tarjeta"><div className="cabecera-seccion"><h2>Historial de puntos</h2><span className="chip">{movimientos.total} movimientos</span></div>
-            {movimientos.registros.length ? <div className="lista">
-              {movimientos.registros.map(m => <div className="fila" key={m.id}><div><strong>{m.tipo === 'canje' ? 'Canje de promoción' : m.tipo === 'acumulacion_periodo' ? 'Acumulación por consumo del período' : 'Acumulación por compra'}</strong><span>{fechaLegible(m.fecha)}</span><small>{m.compra_id ? `Compra #${m.compra_id}` : (m.tipo === 'canje' ? `Canje #${m.id} (no es compra)` : (m.tipo === 'acumulacion_periodo' ? `Movimiento del período #${m.id}` : `Movimiento histórico #${m.id} · vínculo pendiente`))}</small></div><b className={m.variacion < 0 ? 'negativo' : 'positivo'}>{m.variacion > 0 ? '+' : ''}{m.variacion} pts</b></div>)}
-            </div> : <EstadoVacio texto="Sin movimientos por ahora." />}
-            <div className="paginacion"><button disabled={cargando || movimientos.pagina <= 1} onClick={() => actualizar(compras.pagina, movimientos.pagina - 1)}>Anterior</button><span>Página {movimientos.pagina} de {movimientos.total_paginas}</span><button disabled={cargando || movimientos.pagina >= movimientos.total_paginas} onClick={() => actualizar(compras.pagina, movimientos.pagina + 1)}>Siguiente</button></div>
-          </section>
+          </details>
         </div>}
 
         {seccion === 'promociones' && <>
           <MiCumple api={API} token={token} actualizacion={actualizacionFidelizacion} destacada
             alReclamar={() => setSeccion('cupones')} />
           <PromocionesCliente api={API} token={token} promociones={promociones}
-            alObtener={() => { setSeccion('cupones'); actualizar() }} />
+            alObtener={() => { setSeccion('cupones'); actualizar(1, 1) }} />
         </>}
         {seccion === 'cupones' && <>
           <MiCumple api={API} token={token} actualizacion={actualizacionFidelizacion} />
